@@ -419,6 +419,8 @@ import type { GlassLookName } from "../../liquid-glass/nativeViews";`,
     `  readonly fallbackClassName?: string;
   readonly androidLook?: GlassLookName;
   readonly androidCornerRadius?: number;
+  readonly androidAccentColor?: string | null;
+  readonly androidAccentOpacity?: number | null;
 }`,
     "GlassSurface props",
   );
@@ -430,6 +432,8 @@ import type { GlassLookName } from "../../liquid-glass/nativeViews";`,
     `  fallbackClassName,
   androidLook,
   androidCornerRadius,
+  androidAccentColor,
+  androidAccentOpacity,
   className,`,
     "GlassSurface destructuring",
   );
@@ -449,6 +453,8 @@ import type { GlassLookName } from "../../liquid-glass/nativeViews";`,
         look={androidLook ?? (chrome === "none" ? "composer" : "card")}
         dark={isDarkMode}
         cornerRadius={androidCornerRadius}
+        accentColor={androidAccentColor}
+        accentOpacity={androidAccentOpacity}
         drawRim
         style={[
           {
@@ -496,10 +502,21 @@ import { GlassSurface } from "./ui/GlassSurface";`,
         chrome="none"
         androidLook="composer"
         androidCornerRadius={targetBorderRadius}
+        androidAccentColor={props.tone === "warning" ? colors["--color-warning-foreground"] : null}
+        androidAccentOpacity={props.tone === "warning" ? 0.16 : null}
         fallbackColor={colors["--color-composer-surface"]}
         fallbackClassName="border border-composer-border"`,
     "ComposerSurface androidLook",
   );
+
+  if (out.includes(`className={props.tone === "warning" ? "bg-warning" : undefined}`)) {
+    out = replaceOnce(
+      out,
+      `className={props.tone === "warning" ? "bg-warning" : undefined}`,
+      `className={Platform.OS !== "android" && props.tone === "warning" ? "bg-warning" : undefined}`,
+      "ComposerSurface preserve Android glass under warning tone",
+    );
+  }
 
   return out;
 });
@@ -889,9 +906,7 @@ import { useAndroidControlSizing } from "./useAndroidControlSizing";`,
     <Pressable
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       accessibilityRole="button"
-      onPress={props.activateOnPressIn ? handlePress : props.onPress}
-      onPressIn={props.activateOnPressIn ? handlePressIn : undefined}
-      onPressOut={props.activateOnPressIn ? handlePressOut : undefined}
+      onPress={props.onPress}
       disabled={props.disabled}
       className={containerClassName}
     >
@@ -936,9 +951,7 @@ import { useAndroidControlSizing } from "./useAndroidControlSizing";`,
       <Pressable
         accessibilityLabel={props.accessibilityLabel ?? props.label}
         accessibilityRole="button"
-        onPress={props.activateOnPressIn ? handlePress : props.onPress}
-        onPressIn={props.activateOnPressIn ? handlePressIn : undefined}
-        onPressOut={props.activateOnPressIn ? handlePressOut : undefined}
+        onPress={props.onPress}
         disabled={props.disabled}
         style={props.disabled ? { opacity: 0.4 } : undefined}
       >
@@ -970,9 +983,7 @@ import { useAndroidControlSizing } from "./useAndroidControlSizing";`,
     <Pressable
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       accessibilityRole="button"
-      onPress={props.activateOnPressIn ? handlePress : props.onPress}
-      onPressIn={props.activateOnPressIn ? handlePressIn : undefined}
-      onPressOut={props.activateOnPressIn ? handlePressOut : undefined}
+      onPress={props.onPress}
       disabled={props.disabled}
       className={containerClassName}
     >
@@ -3631,6 +3642,300 @@ function PendingFeedbackGlassCard(props: { readonly children: ReactNode }) {
       );
     },
   );
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/home/HostPressureBanner.tsx"))) {
+  patchFile("src/features/home/HostPressureBanner.tsx", "host-pressure-banner-glass", (src) => {
+    let out = replaceOnce(
+      src,
+      `import { useState } from "react";
+import { Pressable, View } from "react-native";`,
+      `${MARKER}
+import { type ReactNode, useState } from "react";
+import { Platform, Pressable, View } from "react-native";
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";`,
+      "HostPressureBanner imports",
+    );
+    out = replaceOnce(
+      out,
+      `      <View
+        accessibilityRole="summary"
+        className="gap-2 rounded-2xl border border-border bg-card px-3.5 py-3"
+      >
+        {only === null ? (
+          <MachinesDetails strained={strained} />
+        ) : (
+          <SingleMachineDetails entry={only} machineName={configs.size > 1 ? only.label : null} />
+        )}
+      </View>`,
+      `      <HostPressureGlassCard>
+        {only === null ? (
+          <MachinesDetails strained={strained} />
+        ) : (
+          <SingleMachineDetails entry={only} machineName={configs.size > 1 ? only.label : null} />
+        )}
+      </HostPressureGlassCard>`,
+      "HostPressureBanner glass card",
+    );
+    return (
+      out +
+      `
+function HostPressureGlassCard(props: { readonly children: ReactNode }) {
+  const { themeAppearance } = useAppearancePreferences();
+  if (Platform.OS === "android") {
+    return (
+      <LiquidGlassSurface
+        accessibilityRole="summary"
+        look="card"
+        dark={themeAppearance === "dark"}
+        cornerRadius={16}
+        className="gap-2 px-3.5 py-3"
+      >
+        {props.children}
+      </LiquidGlassSurface>
+    );
+  }
+  return (
+    <View
+      accessibilityRole="summary"
+      className="gap-2 rounded-2xl border border-border bg-card px-3.5 py-3"
+    >
+      {props.children}
+    </View>
+  );
+}
+`
+    );
+  });
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/issues/IssueRouteScreen.tsx"))) {
+  patchFile("src/features/issues/IssueRouteScreen.tsx", "issue-comment-card-glass", (src) => {
+    let out = replaceOnce(
+      src,
+      `import { useContext, useState } from "react";`,
+      `${MARKER}
+import { type ReactNode, useContext, useState } from "react";
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";`,
+      "IssueRouteScreen glass imports",
+    );
+    out = replaceOnce(
+      out,
+      `  return (
+    <View
+      className={
+        comment.internal
+          ? "gap-3 rounded-2xl border border-warning-border bg-warning p-3"
+          : "gap-3 rounded-2xl bg-grouped-card p-3"
+      }
+    >`,
+      `  return (
+    <IssueCommentGlassCard internal={comment.internal === true}>`,
+      "IssueCommentCard open glass card",
+    );
+    out = replaceOnce(
+      out,
+      `      {comment.reactions !== undefined ? (
+        <IssueReactions
+          params={props.params}
+          reactions={comment.reactions}
+          canReact={props.canReact}
+          subjectId={comment.id}
+        />
+      ) : null}
+    </View>`,
+      `      {comment.reactions !== undefined ? (
+        <IssueReactions
+          params={props.params}
+          reactions={comment.reactions}
+          canReact={props.canReact}
+          subjectId={comment.id}
+        />
+      ) : null}
+    </IssueCommentGlassCard>`,
+      "IssueCommentCard close glass card",
+    );
+    return (
+      out +
+      `
+function IssueCommentGlassCard(props: {
+  readonly internal: boolean;
+  readonly children: ReactNode;
+}) {
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  if (Platform.OS === "android") {
+    return (
+      <LiquidGlassSurface
+        look="card"
+        dark={themeAppearance === "dark"}
+        cornerRadius={16}
+        accentColor={props.internal ? themeVariables["--color-warning-foreground"] : null}
+        accentOpacity={props.internal ? 0.14 : null}
+        className="gap-3 p-3"
+      >
+        {props.children}
+      </LiquidGlassSurface>
+    );
+  }
+  return (
+    <View
+      className={
+        props.internal
+          ? "gap-3 rounded-2xl border border-warning-border bg-warning p-3"
+          : "gap-3 rounded-2xl bg-grouped-card p-3"
+      }
+    >
+      {props.children}
+    </View>
+  );
+}
+`
+    );
+  });
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/browser/PreviewStreamWebView.tsx"))) {
+  patchFile(
+    "src/features/browser/PreviewStreamWebView.tsx",
+    "preview-stream-dialog-glass",
+    (src) => {
+      let out = replaceOnce(
+        src,
+        `  type Ref,
+} from "react";`,
+        `${MARKER}
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";`,
+        "PreviewStreamWebView glass imports",
+      );
+      out = replaceOnce(
+        out,
+        `      {!compact && control?.dialog ? (
+        <View className="absolute inset-x-3 top-16 gap-3 rounded-xl border border-secondary-border bg-secondary p-4">`,
+        `      {!compact && control?.dialog ? (
+        <PreviewDialogGlassCard>`,
+        "PreviewStreamWebView open dialog card",
+      );
+      out = replaceOnce(
+        out,
+        `              {control.dialog.type === "prompt" ? (
+                <TextInput`,
+        `              {control.dialog.type === "prompt" ? (
+                <PreviewDialogInput`,
+        "PreviewStreamWebView prompt input",
+      );
+      out = replaceOnce(
+        out,
+        `              {control.dialog.type === "auth" ? (
+                <>
+                  <TextInput`,
+        `              {control.dialog.type === "auth" ? (
+                <>
+                  <PreviewDialogInput`,
+        "PreviewStreamWebView auth username input",
+      );
+      out = replaceOnce(
+        out,
+        `                    onChangeText={setPromptText}
+                  />
+                  <TextInput`,
+        `                    onChangeText={setPromptText}
+                  />
+                  <PreviewDialogInput`,
+        "PreviewStreamWebView auth password input",
+      );
+      out = replaceOnce(
+        out,
+        `            <AppText className="text-xs text-foreground-muted">
+              {gt("Take control to respond.")}
+            </AppText>
+          )}
+        </View>
+      ) : null}`,
+        `            <AppText className="text-xs text-foreground-muted">
+              {gt("Take control to respond.")}
+            </AppText>
+          )}
+        </PreviewDialogGlassCard>
+      ) : null}`,
+        "PreviewStreamWebView close dialog card",
+      );
+      return (
+        out +
+        `
+function PreviewDialogGlassCard(props: { readonly children: ReactNode }) {
+  const { themeAppearance } = useAppearancePreferences();
+  if (Platform.OS === "android") {
+    return (
+      <LiquidGlassSurface
+        look="menu"
+        dark={themeAppearance === "dark"}
+        cornerRadius={16}
+        className="absolute inset-x-3 top-16 gap-3 p-4"
+      >
+        {props.children}
+      </LiquidGlassSurface>
+    );
+  }
+  return (
+    <View className="absolute inset-x-3 top-16 gap-3 rounded-xl border border-secondary-border bg-secondary p-4">
+      {props.children}
+    </View>
+  );
+}
+
+function PreviewDialogInput({ className, ...props }: ComponentProps<typeof TextInput>) {
+  const { themeAppearance } = useAppearancePreferences();
+  if (Platform.OS !== "android") return <TextInput {...props} className={className} />;
+  return (
+    <LiquidGlassSurface look="input" dark={themeAppearance === "dark"} cornerRadius={12}>
+      <TextInput
+        {...props}
+        className="min-h-[50px] border-0 bg-transparent px-3 py-2 text-foreground"
+      />
+    </LiquidGlassSurface>
+  );
+}
+`
+      );
+    },
+  );
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/files/EpubFilePreview.tsx"))) {
+  patchFile("src/features/files/EpubFilePreview.tsx", "epub-file-preview-glass", (src) => {
+    let out = replaceOnce(
+      src,
+      `      <View className="flex-1 bg-sheet" style={{ paddingTop: header }}>`,
+      `${MARKER}
+      <View className="flex-1 bg-sheet android:bg-transparent" style={{ paddingTop: header }}>`,
+      "EpubFilePreview notice backdrop",
+    );
+    return replaceOnce(
+      out,
+      `      className="flex-1 bg-sheet"`,
+      `      className="flex-1 bg-sheet android:bg-transparent"`,
+      "EpubFilePreview viewer backdrop",
+    );
+  });
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/components/PdfPreview.android.tsx"))) {
+  patchFile("src/components/PdfPreview.android.tsx", "pdf-preview-glass-backdrop", (src) => {
+    return replaceOnce(
+      src,
+      `    <View className="flex-1 bg-card">`,
+      `${MARKER}
+    <View className="flex-1 bg-transparent">`,
+      "PdfPreview transparent backdrop",
+    );
+  });
 }
 
 for (const [file, mock] of [
