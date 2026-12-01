@@ -74,7 +74,11 @@ class T3LiveUpdatesForegroundServiceTest : AgentNotificationsFixture() {
     val activeCards = manager.activeNotifications.filter { it.id == 73001 }
     assertEquals(1, activeCards.size)
     assertEquals("Approve", activeCards.single().notification.extras.getString(NotificationCompat.EXTRA_SHORT_CRITICAL_TEXT))
-    assertTrue(manager.activeNotifications.any { it.tag == "t3-agent-alert" })
+    assertTrue(
+      manager.activeNotifications.any {
+        it.tag == "t3-agent-alert-thread:[\"env-1\",\"thread-1\"]"
+      }
+    )
 
     // Dismissing stops the foreground service and clears the activity card.
     AgentNotifications.dismiss(context)

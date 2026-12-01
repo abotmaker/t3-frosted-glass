@@ -728,8 +728,15 @@ import { SymbolView } from "./AppSymbol";`,
 
   out = replaceOnce(
     out,
+    `  const { scale, mediumIconSize } = useAndroidControlSizing();`,
     `  const { scale, mediumIconSize } = useAndroidControlSizing();
-  return (
+  const { themeAppearance } = useAppearancePreferences();`,
+    "SearchField appearance hook",
+  );
+
+  out = replaceOnce(
+    out,
+    `  return (
     <View
       className="min-w-0 flex-1 flex-row items-center rounded-full border border-input-border bg-input"
       style={{
@@ -738,9 +745,7 @@ import { SymbolView } from "./AppSymbol";`,
         paddingHorizontal: 10.5 * scale,
       }}
     >`,
-    `  const { scale, mediumIconSize } = useAndroidControlSizing();
-  const { themeAppearance } = useAppearancePreferences();
-  const inner = (
+    `  const inner = (
     <View
       className={
         Platform.OS === "android"
@@ -1031,7 +1036,11 @@ import { NativeLiquidGlassDockView } from "../../../liquid-glass/nativeViews";`,
     Keyboard.dismiss();
     if (tab !== "settings") workspace.dispatch({ type: "select", tab });
     const rootState = rootNavigationRef.getRootState();
-    if (root && rootState) {
+    const alreadyHome =
+      tab !== "settings" &&
+      rootState?.routes.length === 1 &&
+      rootState.routes[0]?.name === "Home";
+    if (root && rootState && !alreadyHome) {
       navigation.dispatch({
         ...CommonActions.reset(
           androidWorkspaceTabNavigationState(rootState, tab, layout.usesSplitView),
@@ -1262,30 +1271,30 @@ import { useGT } from "gt-react-native";`,
   );
   out = replaceOnce(
     out,
-    `        <SafeAreaInsetsContext`,
+    `        {enabled.length === 0 ? (
+          <SafeAreaInsetsContext value={panes[tab].insets}>
+            {layout.usesSplitView ? <View className="flex-1 bg-screen" /> : <WorkspaceNoTabs />}
+          </SafeAreaInsetsContext>
+        ) : (
+          <WorkspaceAppBarScope enabled={!layout.usesSplitView}>
+            <WorkspaceTabPanes`,
     `        <WorkspaceAppBarScope enabled={!layout.usesSplitView && enabled.length > 0}>
           <LiquidGlassSource style={{ flex: 1 }}>
-            <SafeAreaInsetsContext`,
+            {enabled.length === 0 ? (
+              <SafeAreaInsetsContext value={panes[tab].insets}>
+                {layout.usesSplitView ? <View className="flex-1 bg-screen" /> : <WorkspaceNoTabs />}
+              </SafeAreaInsetsContext>
+            ) : (
+              <WorkspaceTabPanes`,
     "workspace floating header scope and content source",
   );
   out = replaceOnce(
     out,
-    `          ) : (
-            <WorkspaceAppBarScope enabled={!layout.usesSplitView}>
-              <WorkspaceTabPanes`,
-    `          ) : (
-              <WorkspaceTabPanes`,
-    "workspace remove inner app bar scope open",
-  );
-  out = replaceOnce(
-    out,
+    `            />
+          </WorkspaceAppBarScope>
+        )}`,
     `              />
-            </WorkspaceAppBarScope>
-          )}
-        </SafeAreaInsetsContext>`,
-    `              />
-          )}
-            </SafeAreaInsetsContext>
+            )}
           </LiquidGlassSource>
         </WorkspaceAppBarScope>`,
     "workspace close outer app bar scope and source before dock",
@@ -1355,27 +1364,21 @@ import { SettingsWorkspaceLayout } from "../settings/SettingsWorkspaceLayout";`,
 patchFile("src/components/ui/RadioIndicator.android.tsx", "android-glass-radio-indicator", (src) => {
   let out = replaceOnce(
     src,
-    'import { useControlTheme } from "./useControlTheme";',
-    MARKER + '\nimport { useControlTheme } from "./useControlTheme";',
+    'import { cn } from "../../lib/cn";',
+    MARKER + '\nimport { cn } from "../../lib/cn";',
     "radio glass marker",
   );
   out = replaceOnce(
     out,
-    "const { colors, systemColorsActive } = useControlTheme();",
-    'const { colors, colorScheme, systemColorsActive } = useControlTheme();\n  const dark = colorScheme === "dark";',
-    "radio appearance",
-  );
-  out = replaceOnce(
-    out,
-    "systemColorsActive\n              ? {}",
-    "false && systemColorsActive\n              ? {}",
-    "radio system colors",
+    'selected ? "border-primary-text" : "border-foreground-muted",',
+    'selected ? "border-foreground" : "border-foreground-muted",',
+    "radio monochrome border",
   );
   return replaceOnce(
     out,
-    'selectedColor: colors["--color-primary-text"],',
-    'selectedColor: dark ? "#FFFFFF" : "#181B20",',
-    "radio selected color",
+    '<View className="size-2.5 rounded-full bg-primary-text" />',
+    '<View className="size-2.5 rounded-full bg-foreground" />',
+    "radio monochrome dot",
   );
 });
 
@@ -1590,7 +1593,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
       <LiquidGlassSurface
         look="composer"
         dark={themeAppearance === "dark"}
-        cornerRadius={20}
+        cornerRadius={33}
         className="flex-row items-center gap-3 py-2 pe-2 ps-4"
       >
         {props.children}
@@ -3228,10 +3231,16 @@ patchFile("src/components/ProviderIcon.tsx", "provider-instance-badge-glass-cont
   );
   out = replaceOnce(
     out,
-    `            className={cn(!accentColor && "bg-card", !props.surfaceColor && "border-screen")}`,
+    `            className={cn(
+              !accentColor && "bg-card",
+              !props.surfaceColor && (props.surfaceClassName ?? "border-screen"),
+            )}`,
     `            className={cn(
               !accentColor && "bg-card android:bg-card-alt",
-              !visibleSurfaceColor && "border-screen android:border-border",
+              !visibleSurfaceColor &&
+                (props.surfaceClassName && props.surfaceClassName !== "border-screen"
+                  ? props.surfaceClassName
+                  : "border-screen android:border-border"),
             )}`,
     "ProviderIcon badge glass surface & border",
   );
@@ -3644,70 +3653,717 @@ function PendingFeedbackGlassCard(props: { readonly children: ReactNode }) {
   );
 }
 
-if (fs.existsSync(path.join(MOBILE_DIR, "src/features/home/HostPressureBanner.tsx"))) {
-  patchFile("src/features/home/HostPressureBanner.tsx", "host-pressure-banner-glass", (src) => {
+patchFile("src/components/ui/Toast.tsx", "toast-android-glass-tone-and-disclosure", (src) => {
+  let out = replaceOnce(
+    src,
+    `import { GlassSurface } from "./GlassSurface";`,
+    `${MARKER}
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
+import { GlassSurface } from "./GlassSurface";`,
+    "Toast glass imports",
+  );
+  out = replaceOnce(
+    out,
+    `  const { colorScheme } = useControlTheme();`,
+    `  const { colors, colorScheme } = useControlTheme();`,
+    "Toast control theme colors",
+  );
+  out = replaceOnce(
+    out,
+    `    <GlassSurface
+      key={props.glassReady === false ? "entering" : "settled"}
+      chrome={Platform.OS === "ios" && colorScheme === "dark" ? "none" : undefined}
+      tintColor={Platform.OS === "ios" ? null : undefined}
+      className={Platform.OS === "ios" ? "bg-transparent p-2" : "p-3"}
+      style={{ borderRadius }}
+    >`,
+    `    <GlassSurface
+      key={props.glassReady === false ? "entering" : "settled"}
+      chrome={Platform.OS === "ios" && colorScheme === "dark" ? "none" : undefined}
+      androidAccentColor={
+        props.tone === "danger"
+          ? colors["--color-danger-foreground"]
+          : props.tone === "warning"
+            ? colors["--color-warning-foreground"]
+            : null
+      }
+      androidAccentOpacity={props.tone === "danger" || props.tone === "warning" ? 0.14 : null}
+      tintColor={Platform.OS === "ios" ? null : undefined}
+      className={Platform.OS === "ios" ? "bg-transparent p-2" : "p-3"}
+      style={{ borderRadius }}
+    >`,
+    "Toast warning and danger glass accent",
+  );
+  return replaceOnce(
+    out,
+    `function Disclosure(props: {
+  readonly expanded: boolean;
+  readonly onExpandedChange: (expanded: boolean) => void;
+}) {
+  const gt = useGT();
+  const { expanded } = props;
+  const turn = useDerivedValue(() =>
+    withTiming(expanded ? 1 : 0, expanded ? ENTER_TIMING : COLLAPSE_TIMING),
+  );
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: \`\${turn.value * 180}deg\` }],
+  }));
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={gt("Details")}
+      accessibilityState={{ expanded }}
+      hitSlop={4}
+      onPress={() => props.onExpandedChange(!expanded)}
+      className={cn(
+        "items-center justify-center rounded-full bg-secondary active:opacity-70",
+        Platform.OS === "ios" ? "size-10" : "size-12",
+      )}
+    >
+      <Animated.View style={chevronStyle}>
+        <SymbolView name="chevron.up" size={16} tintColorClassName="accent-secondary-foreground" />
+      </Animated.View>
+    </Pressable>
+  );
+}`,
+    `function Disclosure(props: {
+  readonly expanded: boolean;
+  readonly onExpandedChange: (expanded: boolean) => void;
+}) {
+  const gt = useGT();
+  const { colorScheme } = useControlTheme();
+  const { expanded } = props;
+  const turn = useDerivedValue(() =>
+    withTiming(expanded ? 1 : 0, expanded ? ENTER_TIMING : COLLAPSE_TIMING),
+  );
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: \`\${turn.value * 180}deg\` }],
+  }));
+  if (Platform.OS === "android") {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt("Details")}
+        accessibilityState={{ expanded }}
+        hitSlop={4}
+        onPress={() => props.onExpandedChange(!expanded)}
+        className="active:opacity-70"
+      >
+        <LiquidGlassSurface
+          look="tonal"
+          dark={colorScheme === "dark"}
+          cornerRadius={999}
+          className="size-12 items-center justify-center"
+        >
+          <Animated.View style={chevronStyle}>
+            <SymbolView name="chevron.up" size={16} tintColorClassName="accent-foreground" />
+          </Animated.View>
+        </LiquidGlassSurface>
+      </Pressable>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={gt("Details")}
+      accessibilityState={{ expanded }}
+      hitSlop={4}
+      onPress={() => props.onExpandedChange(!expanded)}
+      className={cn(
+        "items-center justify-center rounded-full bg-secondary active:opacity-70",
+        Platform.OS === "ios" ? "size-10" : "size-12",
+      )}
+    >
+      <Animated.View style={chevronStyle}>
+        <SymbolView name="chevron.up" size={16} tintColorClassName="accent-secondary-foreground" />
+      </Animated.View>
+    </Pressable>
+  );
+}`,
+    "Toast Disclosure Android glass button",
+  );
+});
+
+patchFile(
+  "src/features/connection/ConnectionEnvironmentRow.tsx",
+  "connection-environment-row-transparent-android",
+  (src) => {
     let out = replaceOnce(
       src,
-      `import { useState } from "react";
-import { Pressable, View } from "react-native";`,
+      `import { Platform, Pressable, View } from "react-native";`,
       `${MARKER}
-import { type ReactNode, useState } from "react";
+import { Platform, Pressable, View } from "react-native";`,
+      "ConnectionEnvironmentRow marker",
+    );
+    return replaceOnce(
+      out,
+      `  return (
+    <View className="bg-grouped-card">`,
+      `  return (
+    <View className={Platform.OS === "android" ? "bg-transparent" : "bg-grouped-card"}>`,
+      "ConnectionEnvironmentRow transparent inside Android glass card",
+    );
+  },
+);
+
+patchFile(
+  "src/features/threads/ThreadRouteScreen.tsx",
+  "thread-route-button-android-glass",
+  (src) => {
+    let out = replaceOnce(
+      src,
+      `import { Platform, Pressable, View } from "react-native";`,
+      `${MARKER}
 import { Platform, Pressable, View } from "react-native";
 import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";`,
-      "HostPressureBanner imports",
+      "ThreadRouteScreen glass imports",
     );
-    out = replaceOnce(
+    return replaceOnce(
       out,
-      `      <View
-        accessibilityRole="summary"
-        className="gap-2 rounded-2xl border border-border bg-card px-3.5 py-3"
+      `function ThreadRouteButton(props: {
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly tone: "primary" | "secondary";
+  readonly busy?: boolean;
+}) {
+  const busy = props.busy === true;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: busy, busy }}
+      disabled={busy}
+      onPress={props.onPress}
+      className={cn(
+        "min-h-[44px] flex-1 flex-row items-center justify-center gap-2 rounded-full px-3 active:opacity-70 android:min-h-[48px]",
+        props.tone === "primary" ? "bg-primary" : "border border-foreground/15",
+        busy && "opacity-55",
+      )}
+    >
+      {busy ? <AppActivityIndicator size={14} colorClassName="accent-primary-foreground" /> : null}
+      {/* Large text sizes shrink the label rather than clip it, so both buttons keep their width. */}
+      <Text
+        textRole="footnote"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        className={cn(
+          "shrink font-t3-bold",
+          props.tone === "primary" ? "text-primary-foreground" : "text-foreground",
+        )}
       >
-        {only === null ? (
-          <MachinesDetails strained={strained} />
-        ) : (
-          <SingleMachineDetails entry={only} machineName={configs.size > 1 ? only.label : null} />
-        )}
-      </View>`,
-      `      <HostPressureGlassCard>
-        {only === null ? (
-          <MachinesDetails strained={strained} />
-        ) : (
-          <SingleMachineDetails entry={only} machineName={configs.size > 1 ? only.label : null} />
-        )}
-      </HostPressureGlassCard>`,
-      "HostPressureBanner glass card",
-    );
+        {props.label}
+      </Text>
+    </Pressable>
+  );
+}`,
+      `function ThreadRouteButton(props: {
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly tone: "primary" | "secondary";
+  readonly busy?: boolean;
+}) {
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  const dark = themeAppearance === "dark";
+  const busy = props.busy === true;
+  if (Platform.OS === "android") {
+    const primary = props.tone === "primary";
     return (
-      out +
-      `
-function HostPressureGlassCard(props: { readonly children: ReactNode }) {
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: busy, busy }}
+        disabled={busy}
+        onPress={props.onPress}
+        className={cn("flex-1 active:opacity-70", busy && "opacity-55")}
+      >
+        <LiquidGlassSurface
+          look={primary ? "primary" : "tonal"}
+          dark={dark}
+          cornerRadius={999}
+          accentColor={primary ? themeVariables["--color-primary"] : null}
+          accentOpacity={primary ? (dark ? 0.28 : 0.22) : null}
+          className="min-h-[48px] flex-row items-center justify-center gap-2 px-3"
+        >
+          {busy ? <AppActivityIndicator size={14} colorClassName="accent-foreground" /> : null}
+          {/* Large text sizes shrink the label rather than clip it, so both buttons keep their width. */}
+          <Text
+            textRole="footnote"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            className="shrink font-t3-bold text-foreground"
+          >
+            {props.label}
+          </Text>
+        </LiquidGlassSurface>
+      </Pressable>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: busy, busy }}
+      disabled={busy}
+      onPress={props.onPress}
+      className={cn(
+        "min-h-[44px] flex-1 flex-row items-center justify-center gap-2 rounded-full px-3 active:opacity-70 android:min-h-[48px]",
+        props.tone === "primary" ? "bg-primary" : "border border-foreground/15",
+        busy && "opacity-55",
+      )}
+    >
+      {busy ? <AppActivityIndicator size={14} colorClassName="accent-primary-foreground" /> : null}
+      {/* Large text sizes shrink the label rather than clip it, so both buttons keep their width. */}
+      <Text
+        textRole="footnote"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        className={cn(
+          "shrink font-t3-bold",
+          props.tone === "primary" ? "text-primary-foreground" : "text-foreground",
+        )}
+      >
+        {props.label}
+      </Text>
+    </Pressable>
+  );
+}`,
+      "ThreadRouteButton Android glass pill",
+    );
+  },
+);
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/threads/HandoffRequestCard.tsx"))) {
+  patchFile(
+    "src/features/threads/HandoffRequestCard.tsx",
+    "handoff-request-card-glass",
+    (src) => {
+      let out = replaceOnce(
+        src,
+        `import { useRef, useState } from "react";
+import { View, type ColorValue } from "react-native";`,
+        `${MARKER}
+import { type ReactNode, useRef, useState } from "react";
+import { Platform, View, type ColorValue } from "react-native";
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";`,
+        "HandoffRequestCard imports",
+      );
+      out = replaceOnce(
+        out,
+        `  return (
+    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">`,
+        `  return (
+    <PendingHandoffGlassCard>`,
+        "HandoffRequestCard open glass card",
+      );
+      out = replaceOnce(
+        out,
+        `      <Button
+        label={gt("Not now")}
+        tone="text"
+        loading={busy === "decline"}
+        disabled={busy !== null || !canMove}
+        onPress={() =>
+          void answer("decline", () =>
+            cancel({
+              environmentId: props.environmentId,
+              input: { threadId: item.threadId, turnItemId: item.id },
+            }),
+          )
+        }
+      />
+    </View>
+  );`,
+        `      <Button
+        label={gt("Not now")}
+        tone="text"
+        loading={busy === "decline"}
+        disabled={busy !== null || !canMove}
+        onPress={() =>
+          void answer("decline", () =>
+            cancel({
+              environmentId: props.environmentId,
+              input: { threadId: item.threadId, turnItemId: item.id },
+            }),
+          )
+        }
+      />
+    </PendingHandoffGlassCard>
+  );`,
+        "HandoffRequestCard close glass card",
+      );
+      return (
+        out +
+        `
+function PendingHandoffGlassCard(props: { readonly children: ReactNode }) {
   const { themeAppearance } = useAppearancePreferences();
   if (Platform.OS === "android") {
     return (
       <LiquidGlassSurface
-        accessibilityRole="summary"
         look="card"
         dark={themeAppearance === "dark"}
-        cornerRadius={16}
-        className="gap-2 px-3.5 py-3"
+        cornerRadius={20}
+        className="mb-3 gap-3 p-4"
       >
         {props.children}
       </LiquidGlassSurface>
     );
   }
   return (
-    <View
-      accessibilityRole="summary"
-      className="gap-2 rounded-2xl border border-border bg-card px-3.5 py-3"
-    >
+    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
       {props.children}
     </View>
   );
 }
 `
+      );
+    },
+  );
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/threads/ThreadHandoffCard.tsx"))) {
+  patchFile(
+    "src/features/threads/ThreadHandoffCard.tsx",
+    "thread-handoff-card-glass",
+    (src) => {
+      let out = replaceOnce(
+        src,
+        `import { useEffect, useEffectEvent, useState } from "react";
+import { View } from "react-native";`,
+        `${MARKER}
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { Platform, View } from "react-native";
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";`,
+        "ThreadHandoffCard imports",
+      );
+      out = replaceOnce(
+        out,
+        `  return (
+    <View className="mx-3 mb-2 gap-2 rounded-xl border border-border-subtle bg-screen p-3">
+      <Text className="text-sm font-t3-bold text-foreground">`,
+        `  return (
+    <ThreadHandoffGlassCard>
+      <Text className="text-sm font-t3-bold text-foreground">`,
+        "AdoptMovedThread open glass card",
+      );
+      out = replaceOnce(
+        out,
+        `          onPress={() => void makeNormal()}
+        />
+      ) : null}
+    </View>
+  );`,
+        `          onPress={() => void makeNormal()}
+        />
+      ) : null}
+    </ThreadHandoffGlassCard>
+  );`,
+        "AdoptMovedThread close glass card",
+      );
+      out = replaceOnce(
+        out,
+        `  return (
+    <View className="mx-3 mb-2 gap-2 rounded-xl border border-border-subtle bg-screen p-3">
+      <Text
+        className={cn(`,
+        `  return (
+    <ThreadHandoffGlassCard failed={handoff.state === "failed"}>
+      <Text
+        className={cn(`,
+        "ThreadHandoffCard open glass card",
+      );
+      out = replaceOnce(
+        out,
+        `            onPress={() => setDismissed(handoff.handoffId)}
+          />
+        </View>
+      ) : null}
+    </View>
+  );`,
+        `            onPress={() => setDismissed(handoff.handoffId)}
+          />
+        </View>
+      ) : null}
+    </ThreadHandoffGlassCard>
+  );`,
+        "ThreadHandoffCard close glass card",
+      );
+      return (
+        out +
+        `
+function ThreadHandoffGlassCard(props: {
+  readonly failed?: boolean;
+  readonly children: ReactNode;
+}) {
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  if (Platform.OS === "android") {
+    return (
+      <LiquidGlassSurface
+        look="composer"
+        dark={themeAppearance === "dark"}
+        cornerRadius={16}
+        accentColor={props.failed ? themeVariables["--color-danger-foreground"] : null}
+        accentOpacity={props.failed ? 0.14 : null}
+        className="mx-3 mb-2 gap-2 p-3"
+      >
+        {props.children}
+      </LiquidGlassSurface>
     );
-  });
+  }
+  return (
+    <View className="mx-3 mb-2 gap-2 rounded-xl border border-border-subtle bg-screen p-3">
+      {props.children}
+    </View>
+  );
+}
+`
+      );
+    },
+  );
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/settings/SettingsThreadRowsRouteScreen.tsx"))) {
+  patchFile(
+    "src/features/settings/SettingsThreadRowsRouteScreen.tsx",
+    "settings-thread-rows-glass",
+    (src) => {
+      let out = replaceOnce(
+        src,
+        `import { Pressable, ScrollView, View } from "react-native";`,
+        `${MARKER}
+import { Platform, Pressable, ScrollView, View } from "react-native";
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
+import { useAppearancePreferences } from "./appearance/AppearancePreferencesProvider";`,
+        "SettingsThreadRowsRouteScreen imports",
+      );
+      out = replaceOnce(
+        out,
+        `function PictureChoice(props: {
+  readonly label: string;
+  readonly picture: ReactNode;
+  readonly selected: boolean;
+  readonly disabled: boolean;
+  readonly onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={props.label}
+      accessibilityState={{ checked: props.selected, disabled: props.disabled }}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      className={cn(
+        "flex-1 justify-between gap-3 rounded-[22px] border-2 bg-grouped-card p-3 active:opacity-70",
+        props.selected ? "border-primary" : "border-transparent",
+      )}
+    >
+      {props.picture}
+      <View className="flex-row items-center gap-2 px-0.5">
+        {props.selected ? (
+          <View className="size-5 items-center justify-center rounded-full bg-primary">
+            <SymbolView name="checkmark" size={12} tintColorClassName="accent-primary-foreground" />
+          </View>
+        ) : (
+          <View className="size-5 rounded-full border-[1.5px] border-foreground-tertiary" />
+        )}
+        <Text
+          className={cn(
+            "shrink",
+            props.selected
+              ? "font-t3-bold text-foreground"
+              : "font-t3-medium text-foreground-muted",
+          )}
+        >
+          {props.label}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}`,
+        `function PictureChoice(props: {
+  readonly label: string;
+  readonly picture: ReactNode;
+  readonly selected: boolean;
+  readonly disabled: boolean;
+  readonly onPress: () => void;
+}) {
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  const body = (
+    <>
+      {props.picture}
+      <View className="flex-row items-center gap-2 px-0.5">
+        {props.selected ? (
+          <View className="size-5 items-center justify-center rounded-full bg-primary">
+            <SymbolView name="checkmark" size={12} tintColorClassName="accent-primary-foreground" />
+          </View>
+        ) : (
+          <View className="size-5 rounded-full border-[1.5px] border-foreground-tertiary" />
+        )}
+        <Text
+          className={cn(
+            "shrink",
+            props.selected
+              ? "font-t3-bold text-foreground"
+              : "font-t3-medium text-foreground-muted",
+          )}
+        >
+          {props.label}
+        </Text>
+      </View>
+    </>
+  );
+  if (Platform.OS === "android") {
+    return (
+      <Pressable
+        accessibilityRole="radio"
+        accessibilityLabel={props.label}
+        accessibilityState={{ checked: props.selected, disabled: props.disabled }}
+        disabled={props.disabled}
+        onPress={props.onPress}
+        className={cn(
+          "flex-1 rounded-[22px] border-2 active:opacity-70",
+          props.selected ? "border-primary" : "border-transparent",
+        )}
+      >
+        <LiquidGlassSurface
+          look="card"
+          dark={themeAppearance === "dark"}
+          cornerRadius={20}
+          accentColor={props.selected ? themeVariables["--color-primary"] : null}
+          accentOpacity={props.selected ? 0.14 : null}
+          className="flex-1 justify-between gap-3 p-3"
+        >
+          {body}
+        </LiquidGlassSurface>
+      </Pressable>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={props.label}
+      accessibilityState={{ checked: props.selected, disabled: props.disabled }}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      className={cn(
+        "flex-1 justify-between gap-3 rounded-[22px] border-2 bg-grouped-card p-3 active:opacity-70",
+        props.selected ? "border-primary" : "border-transparent",
+      )}
+    >
+      {body}
+    </Pressable>
+  );
+}`,
+        "SettingsThreadRowsRouteScreen PictureChoice glass card",
+      );
+      out = replaceOnce(
+        out,
+        `<View className="gap-1 rounded-xl bg-screen p-2">`,
+        `<View className="gap-1 rounded-xl bg-screen android:border android:border-border-subtle android:bg-status-bar/65 p-2">`,
+        "SettingsThreadRowsRouteScreen HeightSketch inset well",
+      );
+      out = replaceOnce(
+        out,
+        `<View className="h-16 items-center justify-center overflow-hidden rounded-xl bg-screen px-3">`,
+        `<View className="h-16 items-center justify-center overflow-hidden rounded-xl bg-screen android:border android:border-border-subtle android:bg-status-bar/65 px-3">`,
+        "SettingsThreadRowsRouteScreen ItemFormSheet preview well",
+      );
+      out = replaceOnce(
+        out,
+        `        <View className="rounded-full bg-grouped-card">
+          <Button
+            label={gt("Reset to default")}
+            tone="text"
+            fullWidth
+            disabled={!ready || isDefaultSidebarRowLayout(layout, MOBILE_DEFAULT_STORED_LAYOUT)}
+            onPress={() => {
+              void save({ threadRowLayout: {} });
+            }}
+          />
+        </View>`,
+        `        <ThreadRowActionGlassPill>
+          <Button
+            label={gt("Reset to default")}
+            tone="text"
+            fullWidth
+            disabled={!ready || isDefaultSidebarRowLayout(layout, MOBILE_DEFAULT_STORED_LAYOUT)}
+            onPress={() => {
+              void save({ threadRowLayout: {} });
+            }}
+          />
+        </ThreadRowActionGlassPill>`,
+        "SettingsThreadRowsRouteScreen reset pill glass",
+      );
+      out = replaceOnce(
+        out,
+        `          <View className="rounded-full bg-grouped-card">
+            <Button
+              label={gt("Hide {item}", { item: name })}
+              tone="text"
+              fullWidth
+              disabled={props.disabled}
+              onPress={props.onHide}
+            />
+          </View>`,
+        `          <ThreadRowActionGlassPill>
+            <Button
+              label={gt("Hide {item}", { item: name })}
+              tone="text"
+              fullWidth
+              disabled={props.disabled}
+              onPress={props.onHide}
+            />
+          </ThreadRowActionGlassPill>`,
+        "SettingsThreadRowsRouteScreen hide pill glass",
+      );
+      return (
+        out +
+        `
+function ThreadRowActionGlassPill(props: { readonly children: ReactNode }) {
+  const { themeAppearance } = useAppearancePreferences();
+  if (Platform.OS === "android") {
+    return (
+      <LiquidGlassSurface look="tonal" dark={themeAppearance === "dark"} cornerRadius={999}>
+        {props.children}
+      </LiquidGlassSurface>
+    );
+  }
+  return <View className="rounded-full bg-grouped-card">{props.children}</View>;
+}
+`
+      );
+    },
+  );
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/settings/ThreadRowLayoutLanes.tsx"))) {
+  patchFile(
+    "src/features/settings/ThreadRowLayoutLanes.tsx",
+    "thread-row-layout-lanes-glass-contrast",
+    (src) => {
+      let out = replaceOnce(
+        src,
+        `import { View } from "react-native";`,
+        `${MARKER}
+import { View } from "react-native";`,
+        "ThreadRowLayoutLanes marker",
+      );
+      out = replaceOnce(
+        out,
+        `          <View className="rounded-full bg-grouped-card shadow-md">`,
+        `          <View className="rounded-full bg-grouped-card android:border android:border-border android:bg-card-alt shadow-md">`,
+        "ThreadRowLayoutLanes lifted chip surface",
+      );
+      return replaceOnce(
+        out,
+        `<Text className="text-xs font-t3-bold text-screen">{itemLabel(dragged)}</Text>`,
+        `<Text className="text-xs font-t3-bold text-screen android:text-status-bar">{itemLabel(dragged)}</Text>`,
+        "ThreadRowLayoutLanes lifted chip inverted text contrast",
+      );
+    },
+  );
 }
 
 if (fs.existsSync(path.join(MOBILE_DIR, "src/features/issues/IssueRouteScreen.tsx"))) {
