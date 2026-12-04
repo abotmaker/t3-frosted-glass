@@ -1569,8 +1569,8 @@ import { Platform, Pressable } from "react-native";
 import { Button } from "../../components/ui/Button";`, "project repository button import");
     return replaceOnce(out, 'folder.discovered === true ? undefined : (', `folder.discovered === true ? undefined : Platform.OS === "android" ? (
               <Button
-                accessibilityLabel={gt("Remove {name} from the project", { name: folder.name })}
-                label={gt("Remove", { $context: "verb, removes a folder from the project" })}
+                accessibilityLabel={gt\`Remove \${{ name: folder.name }} from the project\`}
+                label={gt({ context: "verb, removes a folder from the project" })\`Remove\`}
                 size="compact"
                 tone="danger"
                 disabled={!canEdit || isBusy}
@@ -1912,6 +1912,7 @@ patchFile("src/features/keyboard/CommandPalette.tsx", "command-palette-glass-men
               style={{
                 width: Math.min(600, width - 32 - bounds.left - bounds.right),
                 height: Math.min(520, height - 80),
+                flexShrink: 1,
                 borderRadius: 20,
               }}
             >`,
@@ -1924,6 +1925,7 @@ patchFile("src/features/keyboard/CommandPalette.tsx", "command-palette-glass-men
               style={{
                 width: Math.min(600, width - 32 - bounds.left - bounds.right),
                 height: Math.min(520, height - 80),
+                flexShrink: 1,
                 borderRadius: Platform.OS === "android" ? 28 : 20,
               }}
             >`,
@@ -2945,19 +2947,19 @@ import {
   const accessibilityLabels = useMemo<AccessibilityLabels>(
     () => ({
       list: {
-        bulletPoint: gt("Bullet point"),
-        nestedBulletPoint: gt("Nested bullet point"),
-        orderedItem: gt("List item {n}", { n: "{n}" }),
-        nestedOrderedItem: gt("Nested list item {n}", { n: "{n}" }),
+        bulletPoint: gt\`Bullet point\`,
+        nestedBulletPoint: gt\`Nested bullet point\`,
+        orderedItem: gt\`List item \${{ n: "{n}" }}\`,
+        nestedOrderedItem: gt\`Nested list item \${{ n: "{n}" }}\`,
       },
-      blockquote: { quote: gt("Blockquote"), nestedQuote: gt("Nested blockquote") },
-      table: { row: gt("Row {n}: {content}", { n: "{n}", content: "{content}" }) },
-      math: { equation: gt("Math: {speech}", { speech: "{speech}" }) },
-      codeBlock: { wrap: gt("Wrap lines"), unwrap: gt("Disable line wrap") },
+      blockquote: { quote: gt\`Blockquote\`, nestedQuote: gt\`Nested blockquote\` },
+      table: { row: gt\`Row \${{ n: "{n}" }}: \${{ content: "{content}" }}\` },
+      math: { equation: gt\`Math: \${{ speech: "{speech}" }}\` },
+      codeBlock: { wrap: gt\`Wrap lines\`, unwrap: gt\`Disable line wrap\` },
       rotor: {
-        headings: gt("Headings", { $context: "screen reader rotor category" }),
-        links: gt("Links", { $context: "screen reader rotor category" }),
-        images: gt("Images", { $context: "screen reader rotor category" }),
+        headings: gt({ context: "screen reader rotor category" })\`Headings\`,
+        links: gt({ context: "screen reader rotor category" })\`Links\`,
+        images: gt({ context: "screen reader rotor category" })\`Images\`,
       },
     }),
     [gt],
@@ -2965,17 +2967,46 @@ import {
   // The library's built-in selection menu items default to English labels.
   const selectionMenuConfig = useMemo<TextSelectionMenuConfig>(
     () => ({
-      copy: { label: gt("Copy", { $context: "verb" }) },
-      copyAsMarkdown: { label: gt("Copy as Markdown") },
+      copy: { label: gt({ context: "verb" })\`Copy\` },
+      copyAsMarkdown: { label: gt\`Copy as Markdown\` },
       copyImageUrl: {
-        label: gt("Copy Image URL"),
-        pluralLabels: { other: gt("Copy {count} Image URLs", { count: "{count}" }) },
+        label: gt\`Copy Image URL\`,
+        pluralLabels: { other: gt\`Copy \${{ count: "{count}" }} Image URLs\` },
       },
     }),
     [gt],
   );`,
-    `  const { accessibilityLabels, selectionMenuConfig } = useMemo(
-    () => getCachedEnrichedStaticLabels(gt),
+    `  // The library fills in {n}, {content} and {speech} itself when VoiceOver or TalkBack speaks.
+  // The library's built-in selection menu items default to English labels.
+  const { accessibilityLabels, selectionMenuConfig } = useMemo(
+    () =>
+      getCachedEnrichedStaticLabels(gt, () => ({
+        accessibilityLabels: {
+          list: {
+            bulletPoint: gt\`Bullet point\`,
+            nestedBulletPoint: gt\`Nested bullet point\`,
+            orderedItem: gt\`List item \${{ n: "{n}" }}\`,
+            nestedOrderedItem: gt\`Nested list item \${{ n: "{n}" }}\`,
+          },
+          blockquote: { quote: gt\`Blockquote\`, nestedQuote: gt\`Nested blockquote\` },
+          table: { row: gt\`Row \${{ n: "{n}" }}: \${{ content: "{content}" }}\` },
+          math: { equation: gt\`Math: \${{ speech: "{speech}" }}\` },
+          codeBlock: { wrap: gt\`Wrap lines\`, unwrap: gt\`Disable line wrap\` },
+          rotor: {
+            headings: gt({ context: "screen reader rotor category" })\`Headings\`,
+            links: gt({ context: "screen reader rotor category" })\`Links\`,
+            images: gt({ context: "screen reader rotor category" })\`Images\`,
+          },
+        } satisfies AccessibilityLabels,
+        selectionMenuConfig: {
+          copy: { label: gt({ context: "verb" })\`Copy\` },
+          copyAsMarkdown: { label: gt\`Copy as Markdown\` },
+          copyImageUrl: {
+            label: gt\`Copy Image URL\`,
+            pluralLabels: { other: gt\`Copy \${{ count: "{count}" }} Image URLs\` },
+          },
+        } satisfies TextSelectionMenuConfig,
+      })),
     [gt],
   );`,
     "EnrichedMarkdownText shared static labels",
@@ -3270,12 +3301,12 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
       out,
       `          <View collapsable={false} className="rounded-[24px] bg-grouped-card p-5">
             <Text className="text-sm leading-normal text-foreground-muted">
-              {gt("Sign in to your T3 account to set up {product}.", { product: "T3 Connect" })}
+              {gt\`Sign in to your T3 account to set up \${{ product: "T3 Connect" }}.\`}
             </Text>
           </View>`,
       `          <ConnectOnboardingGlassCard className="p-5">
             <Text className="text-sm leading-normal text-foreground-muted">
-              {gt("Sign in to your T3 account to set up {product}.", { product: "T3 Connect" })}
+              {gt\`Sign in to your T3 account to set up \${{ product: "T3 Connect" }}.\`}
             </Text>
           </ConnectOnboardingGlassCard>`,
       "ConnectOnboardingRouteScreen signed-out card",
@@ -3607,7 +3638,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
       out = replaceOnce(
         out,
         `      <Button
-        label={gt("Don't send")}
+        label={gt\`Don't send\`}
         tone="text"
         disabled={submitting || !canAnswer}
         onPress={() => void send("decline")}
@@ -3615,7 +3646,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
     </View>
   );`,
         `      <Button
-        label={gt("Don't send")}
+        label={gt\`Don't send\`}
         tone="text"
         disabled={submitting || !canAnswer}
         onPress={() => void send("decline")}
@@ -3711,7 +3742,7 @@ import { GlassSurface } from "./GlassSurface";`,
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt("Details")}
+      accessibilityLabel={gt\`Details\`}
       accessibilityState={{ expanded }}
       hitSlop={4}
       onPress={() => props.onExpandedChange(!expanded)}
@@ -3743,7 +3774,7 @@ import { GlassSurface } from "./GlassSurface";`,
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("Details")}
+        accessibilityLabel={gt\`Details\`}
         accessibilityState={{ expanded }}
         hitSlop={4}
         onPress={() => props.onExpandedChange(!expanded)}
@@ -3765,7 +3796,7 @@ import { GlassSurface } from "./GlassSurface";`,
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt("Details")}
+      accessibilityLabel={gt\`Details\`}
       accessibilityState={{ expanded }}
       hitSlop={4}
       onPress={() => props.onExpandedChange(!expanded)}
@@ -3960,7 +3991,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
       out = replaceOnce(
         out,
         `      <Button
-        label={gt("Not now")}
+        label={gt\`Not now\`}
         tone="text"
         loading={busy === "decline"}
         disabled={busy !== null || !canMove}
@@ -3976,7 +4007,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
     </View>
   );`,
         `      <Button
-        label={gt("Not now")}
+        label={gt\`Not now\`}
         tone="text"
         loading={busy === "decline"}
         disabled={busy !== null || !canMove}
@@ -4274,7 +4305,7 @@ import { useAppearancePreferences } from "./appearance/AppearancePreferencesProv
         out,
         `        <View className="rounded-full bg-grouped-card">
           <Button
-            label={gt("Reset to default")}
+            label={gt\`Reset to default\`}
             tone="text"
             fullWidth
             disabled={!ready || isDefaultSidebarRowLayout(layout, MOBILE_DEFAULT_STORED_LAYOUT)}
@@ -4285,7 +4316,7 @@ import { useAppearancePreferences } from "./appearance/AppearancePreferencesProv
         </View>`,
         `        <ThreadRowActionGlassPill>
           <Button
-            label={gt("Reset to default")}
+            label={gt\`Reset to default\`}
             tone="text"
             fullWidth
             disabled={!ready || isDefaultSidebarRowLayout(layout, MOBILE_DEFAULT_STORED_LAYOUT)}
@@ -4300,7 +4331,7 @@ import { useAppearancePreferences } from "./appearance/AppearancePreferencesProv
         out,
         `          <View className="rounded-full bg-grouped-card">
             <Button
-              label={gt("Hide {item}", { item: name })}
+              label={gt\`Hide \${{ item: name }}\`}
               tone="text"
               fullWidth
               disabled={props.disabled}
@@ -4309,7 +4340,7 @@ import { useAppearancePreferences } from "./appearance/AppearancePreferencesProv
           </View>`,
         `          <ThreadRowActionGlassPill>
             <Button
-              label={gt("Hide {item}", { item: name })}
+              label={gt\`Hide \${{ item: name }}\`}
               tone="text"
               fullWidth
               disabled={props.disabled}
@@ -4509,13 +4540,13 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
       out = replaceOnce(
         out,
         `            <AppText className="text-xs text-foreground-muted">
-              {gt("Take control to respond.")}
+              {gt\`Take control to respond.\`}
             </AppText>
           )}
         </View>
       ) : null}`,
         `            <AppText className="text-xs text-foreground-muted">
-              {gt("Take control to respond.")}
+              {gt\`Take control to respond.\`}
             </AppText>
           )}
         </PreviewDialogGlassCard>
@@ -4592,6 +4623,203 @@ if (fs.existsSync(path.join(MOBILE_DIR, "src/components/PdfPreview.android.tsx")
       "PdfPreview transparent backdrop",
     );
   });
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/threads/ThreadWorkspaceSheet.tsx"))) {
+  patchFile(
+    "src/features/threads/ThreadWorkspaceSheet.tsx",
+    "thread-workspace-sheet-glass",
+    (src) => {
+      let out = replaceOnce(
+        src,
+        `import { useState } from "react";
+import { Platform, Pressable, ScrollView, View } from "react-native";`,
+        `${MARKER}
+import { type ReactNode, useState } from "react";
+import { Platform, Pressable, ScrollView, View } from "react-native";
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";`,
+        "ThreadWorkspaceSheet glass imports",
+      );
+      out = replaceOnce(
+        out,
+        `  return (
+    <View className="mb-2 gap-2 rounded-2xl border border-warning-border bg-warning p-3">`,
+        `  return (
+    <MissingWorkspaceGlassCard>`,
+        "MissingWorkspaceCard open glass card",
+      );
+      out = replaceOnce(
+        out,
+        `      <Button
+        label={workspace.checking ? gt\`Checking…\` : gt\`Check again\`}
+        disabled={workspace.checking}
+        tone="text"
+        onPress={workspace.check}
+      />
+    </View>
+  );`,
+        `      <Button
+        label={workspace.checking ? gt\`Checking…\` : gt\`Check again\`}
+        disabled={workspace.checking}
+        tone="text"
+        onPress={workspace.check}
+      />
+    </MissingWorkspaceGlassCard>
+  );`,
+        "MissingWorkspaceCard close glass card",
+      );
+      out = replaceOnce(
+        out,
+        `      {mode === "project" ? (
+        <View className="gap-2">
+          {projects.map((project) => (
+            <Pressable
+              key={project.id}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selection === project.id }}
+              disabled={pending}
+              onPress={() => setSelection(project.id)}
+              className={
+                selection === project.id
+                  ? "rounded-xl border border-primary bg-subtle p-3"
+                  : "rounded-xl border border-subtle-strong p-3"
+              }
+            >
+              <Text className="font-t3-medium">{project.title}</Text>
+              <Text className="font-mono text-xs text-foreground-secondary">
+                {project.workspaceRoot}
+              </Text>
+            </Pressable>
+          ))}
+          {!current?.isScratch ? (
+            <Pressable
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selection === "scratch" }}
+              disabled={pending}
+              onPress={() => setSelection("scratch")}
+              className={
+                selection === "scratch"
+                  ? "rounded-xl border border-primary bg-subtle p-3"
+                  : "rounded-xl border border-subtle-strong p-3"
+              }
+            >
+              <Text className="font-t3-medium">
+                <T>No project</T>
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}`,
+        `      {mode === "project" ? (
+        <View className="gap-2">
+          {projects.map((project) => (
+            <WorkspaceChoiceGlassCard
+              key={project.id}
+              selected={selection === project.id}
+              disabled={pending}
+              onPress={() => setSelection(project.id)}
+            >
+              <Text className="font-t3-medium">{project.title}</Text>
+              <Text className="font-mono text-xs text-foreground-secondary">
+                {project.workspaceRoot}
+              </Text>
+            </WorkspaceChoiceGlassCard>
+          ))}
+          {!current?.isScratch ? (
+            <WorkspaceChoiceGlassCard
+              selected={selection === "scratch"}
+              disabled={pending}
+              onPress={() => setSelection("scratch")}
+            >
+              <Text className="font-t3-medium">
+                <T>No project</T>
+              </Text>
+            </WorkspaceChoiceGlassCard>
+          ) : null}
+        </View>
+      ) : null}`,
+        "ThreadWorkspaceSheet choice glass cards",
+      );
+      return (
+        out +
+        `
+function MissingWorkspaceGlassCard(props: { readonly children: ReactNode }) {
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  if (Platform.OS === "android") {
+    return (
+      <LiquidGlassSurface
+        look="card"
+        dark={themeAppearance === "dark"}
+        cornerRadius={16}
+        accentColor={themeVariables["--color-warning-foreground"]}
+        accentOpacity={0.14}
+        className="mb-2 gap-2 p-3"
+      >
+        {props.children}
+      </LiquidGlassSurface>
+    );
+  }
+  return (
+    <View className="mb-2 gap-2 rounded-2xl border border-warning-border bg-warning p-3">
+      {props.children}
+    </View>
+  );
+}
+
+function WorkspaceChoiceGlassCard(props: {
+  readonly selected: boolean;
+  readonly disabled: boolean;
+  readonly onPress: () => void;
+  readonly children: ReactNode;
+}) {
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  if (Platform.OS === "android") {
+    return (
+      <Pressable
+        accessibilityRole="radio"
+        accessibilityState={{ checked: props.selected }}
+        disabled={props.disabled}
+        onPress={props.onPress}
+        className={
+          props.selected
+            ? "overflow-hidden rounded-xl border border-primary active:opacity-70"
+            : "overflow-hidden rounded-xl border border-transparent active:opacity-70"
+        }
+      >
+        <LiquidGlassSurface
+          look="card"
+          dark={themeAppearance === "dark"}
+          cornerRadius={11}
+          accentColor={props.selected ? themeVariables["--color-primary"] : null}
+          accentOpacity={props.selected ? 0.14 : null}
+          className="p-3"
+        >
+          {props.children}
+        </LiquidGlassSurface>
+      </Pressable>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: props.selected }}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      className={
+        props.selected
+          ? "rounded-xl border border-primary bg-subtle p-3"
+          : "rounded-xl border border-subtle-strong p-3"
+      }
+    >
+      {props.children}
+    </Pressable>
+  );
+}
+`
+      );
+    },
+  );
 }
 
 for (const [file, mock] of [

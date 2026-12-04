@@ -146,53 +146,26 @@ export function getCachedNativeMarkdown(
 
 export const EMPTY_FILE_HREFS: ReadonlySet<string> = new Set<string>();
 
-type GtTranslate = (
-  text: string,
-  options?: Readonly<Record<string, unknown>>,
-) => string;
-
 interface EnrichedStaticLabels {
   readonly accessibilityLabels: AccessibilityLabels;
   readonly selectionMenuConfig: TextSelectionMenuConfig;
 }
 
-const staticLabelsByGt = new WeakMap<GtTranslate, EnrichedStaticLabels>();
+const staticLabelsByGt = new WeakMap<object, EnrichedStaticLabels>();
 
 /**
  * Shares static AccessibilityLabels and TextSelectionMenuConfig across all mounted
  * MobileEnrichedMarkdownText rows for the current locale's `gt` function reference,
- * avoiding ~17 `gt()` calls per message row on every chat open.
+ * avoiding ~17 `gt` calls per message row on every chat open while keeping all
+ * tagged-template translations inside the component for GT's Babel compiler.
  */
-export function getCachedEnrichedStaticLabels(gt: GtTranslate): EnrichedStaticLabels {
+export function getCachedEnrichedStaticLabels(
+  gt: object,
+  create: () => EnrichedStaticLabels,
+): EnrichedStaticLabels {
   const cached = staticLabelsByGt.get(gt);
   if (cached !== undefined) return cached;
-  const created: EnrichedStaticLabels = {
-    accessibilityLabels: {
-      list: {
-        bulletPoint: gt("Bullet point"),
-        nestedBulletPoint: gt("Nested bullet point"),
-        orderedItem: gt("List item {n}", { n: "{n}" }),
-        nestedOrderedItem: gt("Nested list item {n}", { n: "{n}" }),
-      },
-      blockquote: { quote: gt("Blockquote"), nestedQuote: gt("Nested blockquote") },
-      table: { row: gt("Row {n}: {content}", { n: "{n}", content: "{content}" }) },
-      math: { equation: gt("Math: {speech}", { speech: "{speech}" }) },
-      codeBlock: { wrap: gt("Wrap lines"), unwrap: gt("Disable line wrap") },
-      rotor: {
-        headings: gt("Headings", { $context: "screen reader rotor category" }),
-        links: gt("Links", { $context: "screen reader rotor category" }),
-        images: gt("Images", { $context: "screen reader rotor category" }),
-      },
-    },
-    selectionMenuConfig: {
-      copy: { label: gt("Copy", { $context: "verb" }) },
-      copyAsMarkdown: { label: gt("Copy as Markdown") },
-      copyImageUrl: {
-        label: gt("Copy Image URL"),
-        pluralLabels: { other: gt("Copy {count} Image URLs", { count: "{count}" }) },
-      },
-    },
-  };
+  const created = create();
   staticLabelsByGt.set(gt, created);
   return created;
 }

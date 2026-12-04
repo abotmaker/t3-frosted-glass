@@ -36,7 +36,7 @@ export function ScrollComposeButton(props: {
         accentColor={dark ? colors["--color-primary"] : "#0F172A"}
         accentOpacity={dark ? 0.24 : 0.11}
         onPress={props.onPress}
-        accessibilityLabel={gt("New thread")}
+        accessibilityLabel={gt`New thread`}
         contentStyle={{
           height: fabSize,
           minWidth: fabSize,
@@ -63,7 +63,7 @@ export function ScrollComposeButton(props: {
                 color: contentColor,
               }}
             >
-              {gt("New thread")}
+              {gt`New thread`}
             </Text>
           ) : null}
         </View>

@@ -27,19 +27,28 @@ describe("markdownParseCache", () => {
   });
 
   it("shares static enriched markdown labels across rows for the same gt function", () => {
-    const gt = vi.fn((text: string) => text);
-    const first = getCachedEnrichedStaticLabels(gt);
-    const second = getCachedEnrichedStaticLabels(gt);
+    const gt = () => "en";
+    const createEn = vi.fn(() => ({
+      accessibilityLabels: { codeBlock: { wrap: "Wrap lines", unwrap: "Disable line wrap" } },
+      selectionMenuConfig: { copy: { label: "Copy" } },
+    }));
+    const first = getCachedEnrichedStaticLabels(gt, createEn);
+    const second = getCachedEnrichedStaticLabels(gt, createEn);
     expect(first).toBe(second);
     expect(first.accessibilityLabels).toBe(second.accessibilityLabels);
     expect(first.selectionMenuConfig).toBe(second.selectionMenuConfig);
-    expect(gt).toHaveBeenCalledTimes(17);
+    expect(createEn).toHaveBeenCalledTimes(1);
 
     // A new locale's gt function builds fresh localized labels.
-    const gtFr = vi.fn((text: string) => `fr:${text}`);
-    const french = getCachedEnrichedStaticLabels(gtFr);
+    const gtFr = () => "fr";
+    const createFr = vi.fn(() => ({
+      accessibilityLabels: { codeBlock: { wrap: "fr:Wrap", unwrap: "fr:Unwrap" } },
+      selectionMenuConfig: { copy: { label: "fr:Copy" } },
+    }));
+    const french = getCachedEnrichedStaticLabels(gtFr, createFr);
     expect(french).not.toBe(first);
     expect(french.selectionMenuConfig.copy?.label).toBe("fr:Copy");
+    expect(createFr).toHaveBeenCalledTimes(1);
   });
 
   it("extracts and caches unique link URLs without parsing link-free prose", () => {
