@@ -27,7 +27,7 @@ export function ScrollComposeButton(props: {
     <View
       pointerEvents="box-none"
       className={props.className}
-      style={[props.style, { alignItems: "flex-end", height: fabSize }]}
+      style={[{ left: 20 }, props.style, { alignItems: "flex-end", height: fabSize }]}
     >
       <LiquidGlassButton
         look="primary"

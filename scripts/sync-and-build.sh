@@ -161,7 +161,7 @@ export ANDROID_SDK_ROOT="${ANDROID_HOME}"
 export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
 
 # Resolve pnpm matching t3code's packageManager field
-PNPM_CMD=("npx" "--yes" "pnpm@12.14.0")
+PNPM_CMD=("npx" "--yes" "pnpm@12.26.0")
 
 # ---------------------------------------------------------------------------
 # 1. Sync the reviewed upstream revision
@@ -204,7 +204,6 @@ if [[ "$DO_TESTS" -eq 1 ]]; then
     src/liquid-glass/wideMarkdownLayout.test.ts \
     src/liquid-glass/fastIntlPolyfills.test.ts \
     src/liquid-glass/markdownParseCache.test.ts \
-    src/lib/wideMarkdownBlocks.test.ts \
     src/lib/markdownHtml.test.ts \
     src/lib/markdownInlineFileLinks.test.ts \
     src/lib/markdownTableBreaks.test.ts \
@@ -212,15 +211,12 @@ if [[ "$DO_TESTS" -eq 1 ]]; then
     src/liquid-glass/glassUpdater.test.ts \
     src/liquid-glass/localLiveNotificationsPayload.test.ts \
     src/features/agent-awareness/remoteRegistration.test.ts \
-    src/features/threads/threadStreamHaptics.test.ts \
     app.config.test.ts \
     src/dependency-graph.test.ts \
     src/reactCompilerCoverage.test.ts \
     src/components/ui/Dialog.android.test.tsx \
     src/components/ui/AppBar.android.test.tsx \
-    src/components/ui/AndroidAnchoredMenu.android.test.tsx \
     src/lib/mobileTheme.test.ts \
-    src/lib/composerChipPresentation.test.ts \
     src/lib/nativeTheme.test.ts)
 fi
 

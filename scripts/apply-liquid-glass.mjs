@@ -119,7 +119,6 @@ const variant = isLiquidGlassBuild
         ...baseVariant.assets,
         androidAdaptiveBackgroundColor: "#0E1116",
         androidAdaptiveBackgroundImage: "./assets/android-icon-background-glass.png",
-        androidSplashIcon: "./assets/android-splash-icon-glass.png",
         androidNotificationColor: "#8FA8C8",
       },
     }
@@ -702,11 +701,11 @@ patchFile("src/features/layout/workspace/SharedSlotTitle.tsx", "android-shared-t
     `${MARKER}\nimport { msg, useGT, useMessages }`, "SharedSlotTitle import");
   return replaceOnce(
     out,
-    `          className="font-t3-bold text-foreground"
-          style={{ fontSize: 20 * scale, letterSpacing: -0.4 * scale }}`,
-    `          textRole={Platform.OS === "android" ? "title" : undefined}
-          className={Platform.OS === "android" ? "text-header-foreground" : "font-t3-bold text-foreground"}
-          style={Platform.OS === "android" ? undefined : { fontSize: 20 * scale, letterSpacing: -0.4 * scale }}`,
+    `      className="font-t3-bold text-foreground"
+      style={{ fontSize: 20 * scale, letterSpacing: -0.4 * scale }}`,
+    `      textRole={Platform.OS === "android" ? "title" : undefined}
+      className={Platform.OS === "android" ? "text-header-foreground" : "font-t3-bold text-foreground"}
+      style={Platform.OS === "android" ? undefined : { fontSize: 20 * scale, letterSpacing: -0.4 * scale }}`,
     "SharedSlotTitle Android toolbar typography",
   );
 });
@@ -1010,9 +1009,25 @@ patchFile(
   (src) => {
     let out = replaceOnce(
       src,
-      `import { FLOATING_TABS, floatingTabsMetrics } from "./floating-workspace-tabs";`,
+      `import { useNavigationTabOrder, useHiddenNavigationTabs } from "./navigation-tabs";
+import { useWorkspaceTabs } from "./WorkspaceTabsContext";
+import {
+  FLOATING_TABS,
+  floatingTabsBarWidth,
+  floatingTabsMetrics,
+} from "./floating-workspace-tabs";`,
       `${MARKER}
-import { FLOATING_TABS, floatingTabsMetrics } from "./floating-workspace-tabs";
+import {
+  useEnabledNavigationTabs,
+  useNavigationTabOrder,
+  useHiddenNavigationTabs,
+} from "./navigation-tabs";
+import { useWorkspaceTabs } from "./WorkspaceTabsContext";
+import {
+  FLOATING_TABS,
+  floatingTabsBarWidth,
+  floatingTabsMetrics,
+} from "./floating-workspace-tabs";
 import { LiquidGlassDock } from "../../../liquid-glass/LiquidGlassDock";
 import { NativeLiquidGlassDockView } from "../../../liquid-glass/nativeViews";`,
       "AndroidWorkspaceNavigation imports",
@@ -1124,11 +1139,10 @@ import { NativeLiquidGlassDockView } from "../../../liquid-glass/nativeViews";`,
     <View
       pointerEvents="box-none"`,
       `  const insets = useSafeAreaInsets();
-  const workspace = useWorkspaceTabs();
   const settingsOpen = useAndroidWorkspaceRoot()?.settingsOpen ?? false;
+  const enabledTabs = useEnabledNavigationTabs();
   const { hasConnections } = useWorkspaceConnectionState();
-  const reserveComposeSlot =
-    workspace?.state.selectedTab === "threads" && !settingsOpen && hasConnections;
+  const reserveComposeSlot = hasConnections && (settingsOpen || enabledTabs.length > 0);
   return (
     <View
       pointerEvents="box-none"`,
@@ -1272,28 +1286,32 @@ import { useGT } from "gt-react-native";`,
   out = replaceOnce(
     out,
     `        {enabled.length === 0 ? (
-          <SafeAreaInsetsContext value={panes[tab].insets}>
+          <SafeAreaInsetsContext value={paneInsets}>
             {layout.usesSplitView ? <View className="flex-1 bg-screen" /> : <WorkspaceNoTabs />}
           </SafeAreaInsetsContext>
         ) : (
           <WorkspaceAppBarScope enabled={!layout.usesSplitView}>
-            <WorkspaceTabPanes`,
+            <SafeAreaInsetsContext value={paneInsets}>
+              <WorkspaceTabPanes`,
     `        <WorkspaceAppBarScope enabled={!layout.usesSplitView && enabled.length > 0}>
           <LiquidGlassSource style={{ flex: 1 }}>
             {enabled.length === 0 ? (
-              <SafeAreaInsetsContext value={panes[tab].insets}>
+              <SafeAreaInsetsContext value={paneInsets}>
                 {layout.usesSplitView ? <View className="flex-1 bg-screen" /> : <WorkspaceNoTabs />}
               </SafeAreaInsetsContext>
             ) : (
-              <WorkspaceTabPanes`,
+              <SafeAreaInsetsContext value={paneInsets}>
+                <WorkspaceTabPanes`,
     "workspace floating header scope and content source",
   );
   out = replaceOnce(
     out,
-    `            />
+    `              />
+            </SafeAreaInsetsContext>
           </WorkspaceAppBarScope>
         )}`,
-    `              />
+    `                />
+              </SafeAreaInsetsContext>
             )}
           </LiquidGlassSource>
         </WorkspaceAppBarScope>`,
@@ -1344,19 +1362,19 @@ import { SettingsWorkspaceLayout } from "../settings/SettingsWorkspaceLayout";`,
   );
   return replaceOnce(
     out,
-    `                <View className="flex-1">
-                  <PaneContext value="content">
-                    <SettingsWorkspaceLayout>{children}</SettingsWorkspaceLayout>
-                  </PaneContext>
-                </View>`,
-    `                <LiquidGlassSource
-                  enabled={floatingTabsEnabled && (compactAndroidSettings || (layout.usesSplitView && workspacePage))}
-                  style={{ flex: 1 }}
-                >
-                  <PaneContext value="content">
-                    <SettingsWorkspaceLayout>{children}</SettingsWorkspaceLayout>
-                  </PaneContext>
-                </LiquidGlassSource>`,
+    `                  <View className="flex-1">
+                    <PaneContext value="content">
+                      <SettingsWorkspaceLayout>{children}</SettingsWorkspaceLayout>
+                    </PaneContext>
+                  </View>`,
+    `                  <LiquidGlassSource
+                    enabled={floatingTabsEnabled && (compactAndroidSettings || (layout.usesSplitView && workspacePage))}
+                    style={{ flex: 1 }}
+                  >
+                    <PaneContext value="content">
+                      <SettingsWorkspaceLayout>{children}</SettingsWorkspaceLayout>
+                    </PaneContext>
+                  </LiquidGlassSource>`,
     "settings content below its floating dock",
   );
 });
@@ -1818,11 +1836,18 @@ import { LiquidGlassMenu } from "../../liquid-glass/LiquidGlassMenu";`,
   }, [expanded]);`,
     "menu back handling",
   );
-  out = replaceOnce(out, '{props.children(open)}', '{props.children(open, expanded)}', "expanded trigger state");
+  out = replaceRegexOnce(
+    out,
+    /  \/\/ The native popup is hosted on the trigger,[\s\S]*?^    \);\n\n/m,
+    "",
+    "remove native popup host",
+  );
+  out = replaceOnce(out, '{props.children(open)}\n          {nativePopup}', '{props.children(open, expanded)}', "expanded trigger state");
+  out = replaceOnce(out, '            {stripTriggerAccessibility(props.children)}\n          </View>\n          {nativePopup}', '            {stripTriggerAccessibility(props.children)}\n          </View>', "remove pressable native popup");
   out = replaceOnce(out, 'accessibilityState={triggerState}', 'accessibilityState={{ ...triggerState, expanded }}\n          disabled={triggerState?.disabled}', "trigger state");
   return replaceRegexOnce(
     out,
-    /            \{local === null \? null : !anchor\.keyboardWasVisible \? \([\s\S]*?^            \)\}/m,
+    /            \{local === null \|\| !anchor\.keyboardWasVisible \? null : \([\s\S]*?^            \)\}/m,
     `            {verticalPlacement && verticalPlacement.maxHeight > 0 ? (
               <LiquidGlassMenu
                 scale={scale}
@@ -1837,7 +1862,7 @@ import { LiquidGlassMenu } from "../../liquid-glass/LiquidGlassMenu";`,
                   onBack={() => setPath((current) => current.slice(0, -1))}
                 />
               </LiquidGlassMenu>
-            ) : null}`, 
+            ) : null}`,
     "in-window glass menu",
   );
 });
@@ -2317,7 +2342,7 @@ import { SettingsScreen } from "./components/SettingsScreen";`,
   );
 });
 
-patchFile("src/lib/mobileTheme.ts", "mobile-theme-rgba-channels", (src) => {
+patchFile("../../packages/shared/src/mobileTheme.ts", "mobile-theme-rgba-channels", (src) => {
   return replaceOnce(
     src,
     `function rgbChannels(color: string): readonly [number, number, number] | null {
@@ -4162,7 +4187,7 @@ if (fs.existsSync(path.join(MOBILE_DIR, "src/features/settings/SettingsThreadRow
     (src) => {
       let out = replaceOnce(
         src,
-        `import { Pressable, ScrollView, View } from "react-native";`,
+        `import { Platform, Pressable, ScrollView, View } from "react-native";`,
         `${MARKER}
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
@@ -4349,9 +4374,122 @@ import { useAppearancePreferences } from "./appearance/AppearancePreferencesProv
           </ThreadRowActionGlassPill>`,
         "SettingsThreadRowsRouteScreen hide pill glass",
       );
+      out = replaceOnce(
+        out,
+        `          <View className="flex-row gap-2 px-0.5">
+            {([false, true] as const).map((value) => {
+              const active = showsEnvironments === value;
+              const label = value ? gt\`Multiple environments\` : gt\`One environment\`;
+              return (
+                <Pressable
+                  key={String(value)}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setSeveral(value)}
+                  className={cn(
+                    "flex-1 items-center rounded-full border px-3 py-1.5 active:opacity-70",
+                    active
+                      ? "border-primary bg-grouped-card"
+                      : "border-transparent bg-grouped-card/60",
+                  )}
+                >
+                  <Text
+                    numberOfLines={1}
+                    className={cn(
+                      "text-xs",
+                      active
+                        ? "font-t3-bold text-foreground"
+                        : "font-t3-medium text-foreground-muted",
+                    )}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>`,
+        `          <View className="flex-row gap-2 px-0.5">
+            {([false, true] as const).map((value) => {
+              const active = showsEnvironments === value;
+              const label = value ? gt\`Multiple environments\` : gt\`One environment\`;
+              return (
+                <ThreadRowEnvironmentGlassPill
+                  key={String(value)}
+                  active={active}
+                  label={label}
+                  onPress={() => setSeveral(value)}
+                />
+              );
+            })}
+          </View>`,
+        "SettingsThreadRowsRouteScreen environment scope glass pills",
+      );
       return (
         out +
         `
+function ThreadRowEnvironmentGlassPill(props: {
+  readonly active: boolean;
+  readonly label: string;
+  readonly onPress: () => void;
+}) {
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  const labelNode = (
+    <Text
+      numberOfLines={1}
+      className={cn(
+        "text-xs",
+        props.active
+          ? "font-t3-bold text-foreground"
+          : "font-t3-medium text-foreground-muted",
+      )}
+    >
+      {props.label}
+    </Text>
+  );
+  if (Platform.OS === "android") {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={props.label}
+        accessibilityState={{ selected: props.active }}
+        onPress={props.onPress}
+        className={cn(
+          "flex-1 rounded-full border active:opacity-70",
+          props.active ? "border-primary" : "border-transparent",
+        )}
+      >
+        <LiquidGlassSurface
+          look="tonal"
+          dark={themeAppearance === "dark"}
+          cornerRadius={999}
+          accentColor={props.active ? themeVariables["--color-primary"] : null}
+          accentOpacity={props.active ? 0.16 : null}
+          className="items-center px-3 py-1.5"
+        >
+          {labelNode}
+        </LiquidGlassSurface>
+      </Pressable>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.label}
+      accessibilityState={{ selected: props.active }}
+      onPress={props.onPress}
+      className={cn(
+        "flex-1 items-center rounded-full border px-3 py-1.5 active:opacity-70",
+        props.active
+          ? "border-primary bg-grouped-card"
+          : "border-transparent bg-grouped-card/60",
+      )}
+    >
+      {labelNode}
+    </Pressable>
+  );
+}
+
 function ThreadRowActionGlassPill(props: { readonly children: ReactNode }) {
   const { themeAppearance } = useAppearancePreferences();
   if (Platform.OS === "android") {
@@ -4822,9 +4960,389 @@ function WorkspaceChoiceGlassCard(props: {
   );
 }
 
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/threads/ThreadListSelectionBar.tsx"))) {
+  patchFile(
+    "src/features/threads/ThreadListSelectionBar.tsx",
+    "thread-list-selection-bar-glass",
+    (src) => {
+      let out = replaceOnce(
+        src,
+        `import { GlassSurface } from "../../components/ui/GlassSurface";`,
+        `${MARKER}
+import { GlassSurface } from "../../components/ui/GlassSurface";
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";`,
+        "ThreadListSelectionBar imports",
+      );
+      out = replaceOnce(
+        out,
+        `  const secondaryButtonFace = (enabled: boolean) => (
+    <View
+      className={cn(
+        "min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-full px-3.5",
+        enabled ? "border border-secondary-border bg-secondary" : "bg-subtle-strong",
+      )}
+    >
+      <SymbolView
+        name="clock"
+        size={15}
+        tintColorClassName={enabled ? "accent-secondary-foreground" : "accent-foreground-muted"}
+        type="monochrome"
+        weight="semibold"
+      />
+      <AppText
+        textRole="footnote"
+        numberOfLines={1}
+        className={cn(
+          "min-w-0 shrink font-t3-medium",
+          enabled ? "text-secondary-foreground" : "text-foreground-muted",
+        )}
+      >
+        {secondaryLabel}
+      </AppText>
+    </View>
+  );
+
+  const moreButtonFace = (enabled: boolean) => (
+    <View
+      className={cn(
+        "h-[44px] w-[44px] items-center justify-center rounded-full",
+        enabled ? "border border-secondary-border bg-secondary" : "bg-subtle-strong",
+      )}
+    >
+      <SymbolView
+        name="ellipsis"
+        size={18}
+        tintColorClassName={enabled ? "accent-secondary-foreground" : "accent-foreground-muted"}
+        type="monochrome"
+        weight="semibold"
+      />
+    </View>
+  );`,
+        `  const secondaryButtonFace = (enabled: boolean) => {
+    const content = (
+      <>
+        <SymbolView
+          name="clock"
+          size={15}
+          tintColorClassName={enabled ? "accent-secondary-foreground" : "accent-foreground-muted"}
+          type="monochrome"
+          weight="semibold"
+        />
+        <AppText
+          textRole="footnote"
+          numberOfLines={1}
+          className={cn(
+            "min-w-0 shrink font-t3-medium",
+            enabled ? "text-secondary-foreground" : "text-foreground-muted",
+          )}
+        >
+          {secondaryLabel}
+        </AppText>
+      </>
+    );
+    if (Platform.OS === "android" && enabled) {
+      return (
+        <LiquidGlassSurface
+          look="tonal"
+          dark={colorScheme === "dark"}
+          cornerRadius={999}
+          className="min-h-[44px] flex-row items-center justify-center gap-1.5 px-3.5"
+        >
+          {content}
+        </LiquidGlassSurface>
+      );
+    }
+    return (
+      <View
+        className={cn(
+          "min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-full px-3.5",
+          enabled ? "border border-secondary-border bg-secondary" : "bg-subtle-strong",
+        )}
+      >
+        {content}
+      </View>
+    );
+  };
+
+  const moreButtonFace = (enabled: boolean) => {
+    const icon = (
+      <SymbolView
+        name="ellipsis"
+        size={18}
+        tintColorClassName={enabled ? "accent-secondary-foreground" : "accent-foreground-muted"}
+        type="monochrome"
+        weight="semibold"
+      />
+    );
+    if (Platform.OS === "android" && enabled) {
+      return (
+        <LiquidGlassSurface
+          look="tonal"
+          dark={colorScheme === "dark"}
+          cornerRadius={999}
+          className="h-[44px] w-[44px] items-center justify-center"
+        >
+          {icon}
+        </LiquidGlassSurface>
+      );
+    }
+    return (
+      <View
+        className={cn(
+          "h-[44px] w-[44px] items-center justify-center rounded-full",
+          enabled ? "border border-secondary-border bg-secondary" : "bg-subtle-strong",
+        )}
+      >
+        {icon}
+      </View>
+    );
+  };`,
+        "ThreadListSelectionBar Android tonal glass buttons",
+      );
+      return replaceOnce(
+        out,
+        `    <GlassSurface
+      chrome={Platform.OS === "ios" && colorScheme === "dark" ? "none" : undefined}
+      tintColor={Platform.OS === "ios" ? null : undefined}
+      className={Platform.OS === "ios" ? "bg-transparent" : undefined}
+      style={{ borderRadius }}
+    >`,
+        `    <GlassSurface
+      chrome={Platform.OS === "ios" && colorScheme === "dark" ? "none" : undefined}
+      androidCornerRadius={borderRadius}
+      tintColor={Platform.OS === "ios" ? null : undefined}
+      className={Platform.OS === "ios" ? "bg-transparent" : undefined}
+      style={{ borderRadius }}
+    >`,
+        "ThreadListSelectionBar GlassSurface corner radius",
+      );
+    },
+  );
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/settings/CatalogPicker.tsx"))) {
+  patchFile("src/features/settings/CatalogPicker.tsx", "catalog-picker-input-glass", (src) => {
+    let out = replaceOnce(
+      src,
+      `import { type ReactNode, useState } from "react";
+import { TextInput, View } from "react-native";`,
+      `${MARKER}
+import { type ComponentProps, type ReactNode, useState } from "react";
+import { Platform, TextInput, View } from "react-native";
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
+import { useAppearancePreferences } from "./appearance/AppearancePreferencesProvider";`,
+      "CatalogPicker imports",
+    );
+    out = replaceOnce(
+      out,
+      `        <TextInput
+          accessibilityLabel={searchLabel}
+          placeholder={placeholder}
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!disabled}
+          value={query}
+          onChangeText={setQuery}
+          className="rounded-lg bg-background px-3 py-2 text-foreground"
+        />`,
+      `        <CatalogSearchInput
+          accessibilityLabel={searchLabel}
+          placeholder={placeholder}
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!disabled}
+          value={query}
+          onChangeText={setQuery}
+        />`,
+      "CatalogPicker search input glass",
+    );
+    return (
+      out +
+      `
+function CatalogSearchInput(props: ComponentProps<typeof TextInput>) {
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  if (Platform.OS !== "android") {
+    return (
+      <TextInput
+        {...props}
+        className="rounded-lg bg-background px-3 py-2 text-foreground"
+      />
+    );
+  }
+  return (
+    <LiquidGlassSurface look="input" dark={themeAppearance === "dark"} cornerRadius={12}>
+      <TextInput
+        {...props}
+        placeholderTextColor={themeVariables["--color-placeholder"]}
+        className="px-3 py-2 text-foreground"
+      />
+    </LiquidGlassSurface>
+  );
+}
+`
+    );
+  });
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/settings/OpenRouterSignIn.tsx"))) {
+  patchFile("src/features/settings/OpenRouterSignIn.tsx", "openrouter-signin-input-glass", (src) => {
+    let out = replaceOnce(
+      src,
+      `import { useEffect, useState } from "react";
+import { AppState, TextInput, View } from "react-native";`,
+      `${MARKER}
+import { type ComponentProps, useEffect, useState } from "react";
+import { AppState, Platform, TextInput, View } from "react-native";
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
+import { useAppearancePreferences } from "./appearance/AppearancePreferencesProvider";`,
+      "OpenRouterSignIn imports",
+    );
+    out = replaceOnce(
+      out,
+      `          <TextInput
+            accessibilityLabel={gt\`Code from OpenRouter\`}
+            placeholder={gt\`Code from OpenRouter\`}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoFocus
+            className="rounded-lg border border-border-subtle px-3 py-2 text-foreground"
+            value={code}
+            onChangeText={setCode}
+          />`,
+      `          <OpenRouterCodeInput
+            accessibilityLabel={gt\`Code from OpenRouter\`}
+            placeholder={gt\`Code from OpenRouter\`}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoFocus
+            value={code}
+            onChangeText={setCode}
+          />`,
+      "OpenRouterSignIn code input glass",
+    );
+    return (
+      out +
+      `
+function OpenRouterCodeInput(props: ComponentProps<typeof TextInput>) {
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  if (Platform.OS !== "android") {
+    return (
+      <TextInput
+        {...props}
+        className="rounded-lg border border-border-subtle px-3 py-2 text-foreground"
+      />
+    );
+  }
+  return (
+    <LiquidGlassSurface look="input" dark={themeAppearance === "dark"} cornerRadius={12}>
+      <TextInput
+        {...props}
+        placeholderTextColor={themeVariables["--color-placeholder"]}
+        className="px-3 py-2 text-foreground"
+      />
+    </LiquidGlassSurface>
+  );
+}
+`
+    );
+  });
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/settings/ReadAloudSection.tsx"))) {
+  patchFile("src/features/settings/ReadAloudSection.tsx", "read-aloud-inputs-glass", (src) => {
+    let out = replaceOnce(
+      src,
+      `import { useEffect, useRef, useState, useSyncExternalStore } from "react";`,
+      `${MARKER}
+import { type ComponentProps, useEffect, useRef, useState, useSyncExternalStore } from "react";`,
+      "ReadAloudSection react import",
+    );
+    out = replaceOnce(
+      out,
+      `import { ScrollView, TextInput, View } from "react-native";`,
+      `import { Platform, ScrollView, TextInput, View } from "react-native";
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
+import { useAppearancePreferences } from "./appearance/AppearancePreferencesProvider";`,
+      "ReadAloudSection rn/glass imports",
+    );
+    out = replaceOnce(
+      out,
+      `            <TextInput
+              accessibilityLabel={gt\`Read-aloud API key\`}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="off"
+              textContentType="none"
+              importantForAutofill="no"
+              className="rounded-lg border border-border-subtle px-3 py-2 text-foreground"
+              value={key}
+              onChangeText={setKey}
+            />`,
+      `            <ReadAloudGlassInput
+              accessibilityLabel={gt\`Read-aloud API key\`}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="off"
+              textContentType="none"
+              importantForAutofill="no"
+              value={key}
+              onChangeText={setKey}
+            />`,
+      "ReadAloudSection API key input glass",
+    );
+    out = replaceOnce(
+      out,
+      `                  <TextInput
+                    accessibilityLabel={gt\`Read-aloud voice\`}
+                    placeholder={gt\`Default voice\`}
+                    value={settings.voice}
+                    onChangeText={(voice) => change({ voice })}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    className="rounded-lg border border-border-subtle px-3 py-2 text-foreground"
+                  />`,
+      `                  <ReadAloudGlassInput
+                    accessibilityLabel={gt\`Read-aloud voice\`}
+                    placeholder={gt\`Default voice\`}
+                    value={settings.voice}
+                    onChangeText={(voice) => change({ voice })}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />`,
+      "ReadAloudSection custom voice input glass",
+    );
+    return (
+      out +
+      `
+function ReadAloudGlassInput(props: ComponentProps<typeof TextInput>) {
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  if (Platform.OS !== "android") {
+    return (
+      <TextInput
+        {...props}
+        className="rounded-lg border border-border-subtle px-3 py-2 text-foreground"
+      />
+    );
+  }
+  return (
+    <LiquidGlassSurface look="input" dark={themeAppearance === "dark"} cornerRadius={12}>
+      <TextInput
+        {...props}
+        placeholderTextColor={themeVariables["--color-placeholder"]}
+        className="px-3 py-2 text-foreground"
+      />
+    </LiquidGlassSurface>
+  );
+}
+`
+    );
+  });
+}
+
 for (const [file, mock] of [
   ["components/ui/AppBar.android.test.tsx", 'vi.mock("../../liquid-glass/LiquidGlassHeader", () => ({ GLASS_HEADER_CONTENT_PADDING: 14, LiquidGlassHeader: () => null }));'],
-  ["components/ui/AndroidAnchoredMenu.android.test.tsx", 'vi.mock("../../liquid-glass/LiquidGlassMenu", () => ({ LiquidGlassMenu: () => null }));'],
   ["features/layout/workspace/workspace-tabs-state.test.ts", 'vi.mock("../../../liquid-glass/LiquidGlassSource", () => ({ LiquidGlassSource: ({ children }: { readonly children?: ReactNode }) => children }));'],
 ]) {
   patchFile(`src/${file}`, "glass-view-test-mock", (src) =>
