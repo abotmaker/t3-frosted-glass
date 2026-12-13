@@ -36,23 +36,29 @@ export function LiquidGlassUpdateBanner() {
   const title =
     snapshot.phase === "permission_required"
       ? "Allow app installs to finish"
-      : snapshot.phase === "error"
-        ? "Update failed"
-        : isDownloading
-          ? `Downloading update ${pct}`
-          : "Update available";
+      : snapshot.phase === "ready"
+        ? "Update ready to install"
+        : snapshot.phase === "error"
+          ? "Update failed"
+          : isDownloading
+            ? `Downloading update ${pct}`
+            : "Update available";
 
   const subtitle =
     snapshot.phase === "error"
       ? snapshot.errorMessage ?? "Tap Retry to try again."
       : snapshot.phase === "permission_required"
         ? "Tap Install once permission is enabled."
-        : shortSha
-          ? `T3 Frosted Glass ${update.versionName} · ${shortSha}`
-          : `T3 Frosted Glass ${update.versionName}`;
+        : snapshot.phase === "ready"
+          ? shortSha
+            ? `Downloaded ${update.versionName} · ${shortSha} · Tap Install`
+            : `Downloaded ${update.versionName} · Tap Install`
+          : shortSha
+            ? `T3 Frosted Glass ${update.versionName} · ${shortSha}`
+            : `T3 Frosted Glass ${update.versionName}`;
 
   const actionLabel =
-    snapshot.phase === "permission_required"
+    snapshot.phase === "permission_required" || snapshot.phase === "ready"
       ? "Install"
       : snapshot.phase === "error"
         ? "Retry"
@@ -82,7 +88,10 @@ export function LiquidGlassUpdateBanner() {
             <Text numberOfLines={1} style={[styles.title, { color: primaryText }]}>
               {title}
             </Text>
-            <Text numberOfLines={1} style={[styles.subtitle, { color: mutedText }]}>
+            <Text
+              numberOfLines={snapshot.phase === "error" ? 2 : 1}
+              style={[styles.subtitle, { color: mutedText }]}
+            >
               {subtitle}
             </Text>
           </View>

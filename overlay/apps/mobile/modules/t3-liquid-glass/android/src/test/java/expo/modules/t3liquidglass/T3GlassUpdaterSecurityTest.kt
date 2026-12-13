@@ -48,4 +48,45 @@ class T3GlassUpdaterSecurityTest {
     assertNull(T3GlassUpdaterSecurity.normalizeSha256("not-a-hash"))
     assertNull(T3GlassUpdaterSecurity.normalizeSha256("a".repeat(63)))
   }
+
+  @Test
+  fun selectsSystemPackageInstallerOverThirdPartyHandlers() {
+    assertEquals(
+      "com.google.android.packageinstaller",
+      T3GlassUpdaterSecurity.selectPreferredInstallerPackage(
+        listOf(
+          "com.ace.ex.file.manager" to false,
+          "com.apkmirror.helper.prod" to false,
+          "com.google.android.packageinstaller" to true,
+          "com.rosan.installer.x.revived" to false,
+        ),
+      ),
+    )
+    assertEquals(
+      "com.android.packageinstaller",
+      T3GlassUpdaterSecurity.selectPreferredInstallerPackage(
+        listOf(
+          "com.ace.ex.file.manager" to false,
+          "com.android.packageinstaller" to true,
+        ),
+      ),
+    )
+    assertEquals(
+      "com.oem.packageinstaller",
+      T3GlassUpdaterSecurity.selectPreferredInstallerPackage(
+        listOf(
+          "com.thirdparty.packageinstaller" to false,
+          "com.oem.packageinstaller" to true,
+        ),
+      ),
+    )
+    assertNull(
+      T3GlassUpdaterSecurity.selectPreferredInstallerPackage(
+        listOf(
+          "com.ace.ex.file.manager" to false,
+          "com.orion.store" to false,
+        ),
+      ),
+    )
+  }
 }

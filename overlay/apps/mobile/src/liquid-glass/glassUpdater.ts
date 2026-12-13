@@ -22,6 +22,7 @@ export type GlassUpdatePhase =
   | "idle"
   | "available"
   | "downloading"
+  | "ready"
   | "permission_required"
   | "error";
 
@@ -33,19 +34,22 @@ export interface GlassUpdateState {
   readonly dismissedTag: string | null;
 }
 
+type NativeInstallResult = "installer_launched" | "permission_required" | "downloaded_background";
+
 interface NativeGlassUpdaterModule {
   getInstalledVersionCode(): number;
   canRequestPackageInstalls(): boolean;
   openInstallPermissionSettings(): boolean;
+  hasCachedApk?(fileName: string, expectedSha256: string | null): Promise<boolean>;
   downloadAndInstallApk(
     url: string,
     expectedSha256: string | null,
     fileName: string,
-  ): Promise<"installer_launched" | "permission_required">;
+  ): Promise<NativeInstallResult>;
   installCachedApk(
     fileName: string,
     expectedSha256: string | null,
-  ): Promise<"installer_launched" | "permission_required">;
+  ): Promise<NativeInstallResult>;
   addListener?(
     eventName: "onDownloadProgress",
     listener: (event: { readonly progress: number; readonly bytesWritten: number; readonly totalBytes: number }) => void,
@@ -95,6 +99,7 @@ let state: GlassUpdateState = {
 
 let lastCheckAt = 0;
 let checkInFlight = false;
+let autoInstallOnForeground = false;
 const listeners = new Set<() => void>();
 
 function setState(next: GlassUpdateState): void {
@@ -115,6 +120,7 @@ export function subscribeGlassUpdate(listener: () => void): () => void {
 
 export function dismissGlassUpdate(): void {
   if (!state.update) return;
+  autoInstallOnForeground = false;
   setState({
     ...state,
     dismissedTag: state.update.tagName,
@@ -147,7 +153,8 @@ export async function checkForGlassUpdate(options?: { readonly force?: boolean }
     const payload: unknown = await response.json();
     const update = parseGitHubGlassRelease(payload, installedVersionCode, config.upstreamSha);
     if (!update) {
-      if (state.phase === "available" || state.phase === "error") {
+      if (state.phase === "available" || state.phase === "ready" || state.phase === "error") {
+        autoInstallOnForeground = false;
         setState({
           phase: "idle",
           update: null,
@@ -158,8 +165,9 @@ export async function checkForGlassUpdate(options?: { readonly force?: boolean }
       }
       return;
     }
+    const alreadyCached = (await native.hasCachedApk?.(update.fileName, update.expectedSha256)) === true;
     setState({
-      phase: "available",
+      phase: alreadyCached ? "ready" : "available",
       update,
       progress: null,
       errorMessage: null,
@@ -177,26 +185,34 @@ export async function startGlassUpdateInstall(): Promise<void> {
   const update = state.update;
   if (!native || !update || state.phase === "downloading") return;
 
-  if (state.phase === "permission_required") {
+  if (state.phase === "permission_required" || state.phase === "ready") {
     try {
       const result = await native.installCachedApk(update.fileName, update.expectedSha256);
+      autoInstallOnForeground = result === "downloaded_background";
       setState({
         ...state,
-        phase: result === "permission_required" ? "permission_required" : "available",
+        phase: result === "permission_required" ? "permission_required" : "ready",
         progress: null,
         errorMessage: null,
       });
+      return;
     } catch (error) {
-      setState({
-        ...state,
-        phase: "error",
-        progress: null,
-        errorMessage: error instanceof Error ? error.message : "Install failed.",
-      });
+      const message = error instanceof Error ? error.message : "Install failed.";
+      if (!/not found|checksum mismatch/i.test(message)) {
+        autoInstallOnForeground = false;
+        setState({
+          ...state,
+          phase: "error",
+          progress: null,
+          errorMessage: message,
+        });
+        return;
+      }
+      // Cached APK was evicted or invalidated — fall through to re-download it.
     }
-    return;
   }
 
+  autoInstallOnForeground = false;
   setState({
     ...state,
     phase: "downloading",
@@ -218,13 +234,15 @@ export async function startGlassUpdateInstall(): Promise<void> {
       update.expectedSha256,
       update.fileName,
     );
+    autoInstallOnForeground = result === "downloaded_background";
     setState({
       ...state,
-      phase: result === "permission_required" ? "permission_required" : "available",
+      phase: result === "permission_required" ? "permission_required" : "ready",
       progress: null,
       errorMessage: null,
     });
   } catch (error) {
+    autoInstallOnForeground = false;
     setState({
       ...state,
       phase: "error",
@@ -247,6 +265,11 @@ export function installGlassUpdateChecker(): () => void {
     if (nextState !== "active") return;
     const native = getNativeUpdater();
     if (state.phase === "permission_required" && state.update && native?.canRequestPackageInstalls()) {
+      void startGlassUpdateInstall();
+      return;
+    }
+    if (state.phase === "ready" && state.update && autoInstallOnForeground) {
+      autoInstallOnForeground = false;
       void startGlassUpdateInstall();
       return;
     }

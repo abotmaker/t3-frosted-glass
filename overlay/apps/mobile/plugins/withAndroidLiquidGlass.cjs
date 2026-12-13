@@ -80,6 +80,35 @@ function withGlassUpdaterManifest(config) {
       }
     }
 
+    manifest.queries = manifest.queries ?? [{}];
+    const queriesNode = manifest.queries[0] ?? (manifest.queries[0] = {});
+    queriesNode.intent = queriesNode.intent ?? [];
+    queriesNode.package = queriesNode.package ?? [];
+    for (const action of [
+      "android.intent.action.VIEW",
+      "android.intent.action.INSTALL_PACKAGE",
+    ]) {
+      const hasIntent = queriesNode.intent.some(
+        (item) =>
+          item.action?.[0]?.$?.["android:name"] === action &&
+          item.data?.[0]?.$?.["android:mimeType"] === "application/vnd.android.package-archive",
+      );
+      if (!hasIntent) {
+        queriesNode.intent.push({
+          action: [{ $: { "android:name": action } }],
+          data: [{ $: { "android:mimeType": "application/vnd.android.package-archive" } }],
+        });
+      }
+    }
+    for (const installerPkg of [
+      "com.google.android.packageinstaller",
+      "com.android.packageinstaller",
+    ]) {
+      if (!queriesNode.package.some((item) => item.$?.["android:name"] === installerPkg)) {
+        queriesNode.package.push({ $: { "android:name": installerPkg } });
+      }
+    }
+
     const app = manifest.application?.[0];
     if (app) {
       app.provider = app.provider ?? [];
