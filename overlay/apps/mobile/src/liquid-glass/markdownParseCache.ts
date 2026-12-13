@@ -135,12 +135,14 @@ export function getCachedMarkdownAst(markdown: string, parse: (input: string) =>
 export function getCachedNativeMarkdown(
   markdown: string,
   compute: (input: string) => string,
+  cacheVariant?: string,
 ): string {
   if (markdown.length > MAX_CACHEABLE_LENGTH) return compute(markdown);
-  const hit = lruGet(renderedMarkdownCache, markdown);
+  const key = cacheVariant ? `${cacheVariant}\0${markdown}` : markdown;
+  const hit = lruGet(renderedMarkdownCache, key);
   if (hit !== undefined) return hit;
   const rendered = compute(markdown);
-  lruSet(renderedMarkdownCache, markdown, rendered, MAX_RENDERED_ENTRIES);
+  lruSet(renderedMarkdownCache, key, rendered, MAX_RENDERED_ENTRIES);
   return rendered;
 }
 

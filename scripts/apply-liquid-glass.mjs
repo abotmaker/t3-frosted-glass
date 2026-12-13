@@ -3060,6 +3060,7 @@ import {
       return {
         markdown: markdownWithTextDirection(
           markdownForNativeRendering(props.markdown, ENRICHED_INLINE_FILE_LINK_REGEX),
+          mathEnabled,
         ),
         fileHrefs: new Set<string>(),
       };
@@ -3071,9 +3072,9 @@ import {
     const files = markdownWithFileEmbeds(content, fileEmbedLabel);
     return {
       ...files,
-      markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown)),
+      markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown), mathEnabled),
     };
-  }, [props.markdown, fileEmbedLabel]);
+  }, [props.markdown, fileEmbedLabel, mathEnabled]);
   const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
     const urls = [...new Set(links.map((link) => link.url))];
@@ -3086,10 +3087,14 @@ import {
     `  const { markdown, fileHrefs } = useMemo(() => {
     if (!fileEmbedLabel || (!props.markdown.includes("![") && !/<img\\b/i.test(props.markdown))) {
       return {
-        markdown: getCachedNativeMarkdown(props.markdown, (input) =>
-          markdownWithTextDirection(
-            markdownForNativeRendering(input, ENRICHED_INLINE_FILE_LINK_REGEX),
-          ),
+        markdown: getCachedNativeMarkdown(
+          props.markdown,
+          (input) =>
+            markdownWithTextDirection(
+              markdownForNativeRendering(input, ENRICHED_INLINE_FILE_LINK_REGEX),
+              mathEnabled,
+            ),
+          mathEnabled ? "math:1" : "math:0",
         ),
         fileHrefs: EMPTY_FILE_HREFS,
       };
@@ -3101,9 +3106,9 @@ import {
     const files = markdownWithFileEmbeds(content, fileEmbedLabel);
     return {
       ...files,
-      markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown)),
+      markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown), mathEnabled),
     };
-  }, [props.markdown, fileEmbedLabel]);
+  }, [props.markdown, fileEmbedLabel, mathEnabled]);
   const initialLinkUrls = useMemo(
     () => getCachedMarkdownLinkUrls(markdown, parseMarkdownAst),
     [markdown],

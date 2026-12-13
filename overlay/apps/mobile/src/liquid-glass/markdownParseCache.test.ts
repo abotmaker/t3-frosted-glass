@@ -24,6 +24,12 @@ describe("markdownParseCache", () => {
     expect(getCachedNativeMarkdown("abc", compute)).toBe("rendered:abc");
     expect(getCachedNativeMarkdown("abc", compute)).toBe("rendered:abc");
     expect(compute).toHaveBeenCalledTimes(1);
+
+    const computeWithVariant = vi.fn((text: string) => `math:${text}`);
+    expect(getCachedNativeMarkdown("abc", computeWithVariant, "math:1")).toBe("math:abc");
+    expect(getCachedNativeMarkdown("abc", computeWithVariant, "math:1")).toBe("math:abc");
+    expect(getCachedNativeMarkdown("abc", computeWithVariant, "math:0")).toBe("math:abc");
+    expect(computeWithVariant).toHaveBeenCalledTimes(2);
   });
 
   it("shares static enriched markdown labels across rows for the same gt function", () => {
