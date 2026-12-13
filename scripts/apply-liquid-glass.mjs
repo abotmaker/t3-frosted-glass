@@ -974,6 +974,7 @@ import { useAndroidControlSizing } from "./useAndroidControlSizing";`,
                   ? "h-11 flex-row items-center justify-center gap-2 px-5"
                   : "h-11 flex-row items-center justify-center gap-2 px-3.5",
               props.className,
+              "border-0 bg-transparent shadow-none",
             )}
           >
             {innerContent}
@@ -1409,8 +1410,8 @@ patchFile("src/features/usage/UsageRouteScreen.tsx", "android-glass-usage-charts
   );
   out = replaceRegexOnce(
     out,
-    /<View className="rounded-\[24px\] border-continuous bg-grouped-card p-4">(\s+<UsageSummary merged=\{merged\} metric=\{metric\} \/>\s+)<\/View>/,
-    "<UsageCard>$1</UsageCard>",
+    /<View className="w-72 gap-4 rounded-\[24px\] border-continuous bg-grouped-card p-4">(\s+<UsageSummary merged=\{merged\} metric=\{metric\} \/>\s+<UsageRows entries=\{merged\.providers\} metric=\{metric\} \/>\s+)<\/View>/,
+    '<UsageCard className="w-72 gap-4">$1</UsageCard>',
     "wide usage summary glass card",
   );
   out = replaceRegexOnce(
@@ -1421,8 +1422,8 @@ patchFile("src/features/usage/UsageRouteScreen.tsx", "android-glass-usage-charts
   );
   return replaceOnce(
     out,
-    "    </View>\n  );\n}\n\nfunction UsageSummary",
-    "    </UsageCard>\n  );\n}\n\nfunction UsageSummary",
+    "    </View>\n  );\n}\n\nfunction sessionLabel",
+    "    </UsageCard>\n  );\n}\n\nfunction sessionLabel",
     "usage chart glass card closing tag",
   );
 });
@@ -1456,6 +1457,12 @@ patchFile("src/features/usage/UsageLimitsPooled.tsx", "android-glass-usage-limit
   );
   out = replaceOnce(
     out,
+    "color={normalizeProviderAccentColor(single.account.accentColor) ?? color}",
+    "color={meterColor ?? normalizeProviderAccentColor(single.account.accentColor) ?? color}",
+    "usage single meter fill",
+  );
+  out = replaceOnce(
+    out,
     "color={normalizeProviderAccentColor(account.accentColor) ?? color}",
     "color={meterColor ?? normalizeProviderAccentColor(account.accentColor) ?? color}",
     "usage meter fill",
@@ -1466,9 +1473,13 @@ patchFile("src/features/usage/UsageLimitsPooled.tsx", "android-glass-usage-limit
     "const segmentColor = meterColor ?? normalizeProviderAccentColor(account.accentColor) ?? color;",
     "usage meter legend",
   );
+  out = replaceRegexOnce(
+    out,
+    /^([ \t]*)<View\n\1  key=\{pool\.driver\}\n\1  className="gap-4 rounded-\[24px\] border-continuous bg-grouped-card p-4"\n\1>([\s\S]*?)^\1<\/View>/m,
+    '$1<UsageCard\n$1  key={pool.driver}\n$1  compact={Platform.OS === "android" && !wide}\n$1  className={Platform.OS === "android" && !wide ? "gap-3" : "gap-4"}\n$1>$2$1</UsageCard>',
+    "usage limits pool driver glass card",
+  );
   for (const [layout, firstChild] of [
-    ["flex-row items-center gap-6", '<View className="w-44 gap-1">{summary}</View>'],
-    ["gap-3", "{summary}"],
     ["gap-3", '<Text className="text-sm font-t3-medium text-foreground">{window.label}</Text>'],
     ["gap-2", '<Text className="text-sm font-t3-medium text-foreground">'],
     ["gap-3", '<Text className="text-sm font-t3-medium text-foreground">\n                  <T>Reset credits</T>'],
@@ -1512,23 +1523,11 @@ patchFile("src/features/usage/UsageLimitsPooled.tsx", "android-compact-usage-lim
     'className={barHeight + " min-w-0 flex-1"}',
     "compact empty meter segment",
   );
-  out = replaceOnce(
+  return replaceOnce(
     out,
     'className={wide ? "h-9 min-w-0 flex-1 rounded-md" : "h-7 min-w-0 flex-1 rounded-md"}',
     'className={barHeight + " min-w-0 flex-1 rounded-md"}',
     "compact meter segment",
-  );
-  out = replaceOnce(
-    out,
-    '<UsageCard className="gap-3">\n      {summary}',
-    '<UsageCard compact={compact} className={compact ? "gap-1.5" : "gap-3"}>\n      {summary}',
-    "compact usage card padding",
-  );
-  return replaceOnce(
-    out,
-    '<Fragment key={pool.driver}>\n            <View className="gap-3">',
-    '<Fragment key={pool.driver}>\n            <View className={Platform.OS === "android" && !wide ? "gap-2" : "gap-3"}>',
-    "compact usage card spacing",
   );
 }, compactUsageMarker);
 
@@ -1793,8 +1792,26 @@ import {
 ${src}`;
   return replaceOnce(
     out,
-    '        <View\n          className="border-b border-header-border bg-header"\n          // Match Material TopAppBar\'s 4dp icon inset so buttons stay where the bar drew them.\n          style={{\n            paddingTop,\n            paddingBottom,\n            paddingHorizontal: 4,\n            borderBottomWidth: props.hideBottomBorder ? 0 : undefined,\n          }}\n        >',
-    '        <View style={{ paddingTop, paddingBottom, paddingHorizontal: GLASS_HEADER_CONTENT_PADDING + 4 }}>\n          <LiquidGlassHeader top={paddingTop} bottom={paddingBottom} />',
+    `        <View
+          className="border-b border-header-border bg-header"
+          // Match Material TopAppBar's 4dp icon inset on sides with an action button; pad bare field sides to 16dp.
+          style={{
+            paddingTop,
+            paddingBottom,
+            paddingStart: hasLeadingSearchControl ? 4 : 16,
+            paddingEnd: hasTrailingSearchControl ? 4 : 16,
+            borderBottomWidth: props.hideBottomBorder ? 0 : undefined,
+          }}
+        >`,
+    `        <View
+          style={{
+            paddingTop,
+            paddingBottom,
+            paddingStart: GLASS_HEADER_CONTENT_PADDING + (hasLeadingSearchControl ? 4 : 16),
+            paddingEnd: GLASS_HEADER_CONTENT_PADDING + (hasTrailingSearchControl ? 4 : 16),
+          }}
+        >
+          <LiquidGlassHeader top={paddingTop} bottom={paddingBottom} />`,
     "AppBar search oval glass container",
   );
 });
@@ -4132,13 +4149,21 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
       );
       out = replaceOnce(
         out,
-        `            onPress={() => setDismissed(handoff.handoffId)}
+        `              void cancel({
+                environmentId: thread.environmentId,
+                input: { threadId: thread.id, handoffId: handoff.handoffId },
+              });
+            }}
           />
         </View>
       ) : null}
     </View>
   );`,
-        `            onPress={() => setDismissed(handoff.handoffId)}
+        `              void cancel({
+                environmentId: thread.environmentId,
+                input: { threadId: thread.id, handoffId: handoff.handoffId },
+              });
+            }}
           />
         </View>
       ) : null}
@@ -5339,6 +5364,196 @@ function ReadAloudGlassInput(props: ComponentProps<typeof TextInput>) {
 `
     );
   });
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/settings/VoiceModelSection.tsx"))) {
+  patchFile(
+    "src/features/settings/VoiceModelSection.tsx",
+    "voice-status-row-transparent-android",
+    (src) => {
+      return replaceOnce(
+        src,
+        `<View accessible className="bg-grouped-card">`,
+        `${MARKER}
+    <View accessible className={Platform.OS === "android" ? "bg-transparent" : "bg-grouped-card"}>`,
+        "VoiceStatusRow transparent inside Android glass card",
+      );
+    },
+  );
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/review/ReviewSheet.tsx"))) {
+  patchFile("src/features/review/ReviewSheet.tsx", "review-selection-action-bar-glass", (src) => {
+    let out = replaceOnce(
+      src,
+      `  type ReactElement,`,
+      `${MARKER}
+  type ReactElement,
+  type ReactNode,`,
+      "ReviewSheet ReactNode import",
+    );
+    out = replaceOnce(
+      out,
+      `import { Pressable, ScrollView, type NativeSyntheticEvent, StyleSheet, View } from "react-native";`,
+      `import { Platform, Pressable, ScrollView, type NativeSyntheticEvent, StyleSheet, View } from "react-native";
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";`,
+      "ReviewSheet glass imports",
+    );
+    out = replaceOnce(
+      out,
+      `      <View className="gap-2.5 rounded-[22px] border border-border bg-card p-3">`,
+      `      <ReviewSelectionGlassCard>`,
+      "ReviewSelectionActionBar open glass card",
+    );
+    out = replaceOnce(
+      out,
+      `          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+interface ReviewNavigatorFile {`,
+      `          ) : null}
+        </View>
+      </ReviewSelectionGlassCard>
+    </View>
+  );
+}
+
+function ReviewSelectionGlassCard(props: { readonly children: ReactNode }) {
+  const { themeAppearance } = useAppearancePreferences();
+  if (Platform.OS === "android") {
+    return (
+      <LiquidGlassSurface
+        look="composer"
+        dark={themeAppearance === "dark"}
+        cornerRadius={22}
+        className="gap-2.5 p-3"
+      >
+        {props.children}
+      </LiquidGlassSurface>
+    );
+  }
+  return (
+    <View className="gap-2.5 rounded-[22px] border border-border bg-card p-3">
+      {props.children}
+    </View>
+  );
+}
+
+interface ReviewNavigatorFile {`,
+      "ReviewSelectionActionBar close glass card",
+    );
+    return out;
+  });
+}
+
+if (fs.existsSync(path.join(MOBILE_DIR, "src/features/voice-input/ComposerDictationControl.tsx"))) {
+  patchFile(
+    "src/features/voice-input/ComposerDictationControl.tsx",
+    "composer-dictation-floating-error-glass",
+    (src) => {
+      let out = replaceOnce(
+        src,
+        `import { ComposerSurface } from "../../components/ComposerSurface";`,
+        `${MARKER}
+import { ComposerSurface } from "../../components/ComposerSurface";
+import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";`,
+        "ComposerDictationControl glass imports",
+      );
+      out = replaceOnce(
+        out,
+        `  const gt = useGT();
+  const heardNothing = props.error !== null && props.code === "no-speech";`,
+        `  const gt = useGT();
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  const heardNothing = props.error !== null && props.code === "no-speech";`,
+        "ComposerDictationError appearance",
+      );
+      out = replaceOnce(
+        out,
+        `  if (!props.error) return null;
+  return (
+    <View
+      className={cn(
+        "min-w-0 flex-row items-center gap-2 px-4 py-3",
+        props.floating && "rounded-3xl border border-border bg-card",
+      )}
+    >`,
+        `  if (!props.error) return null;
+  const content = (
+    <>`,
+        "ComposerDictationError open content",
+      );
+      return replaceOnce(
+        out,
+        `      {heardNothing ? null : (
+        <Pressable
+          accessibilityLabel={gt\`Dismiss voice input error\`}
+          accessibilityRole="button"
+          className="size-7 items-center justify-center active:opacity-70"
+          hitSlop={8}
+          onPress={props.onDismiss}
+        >
+          <SymbolView
+            name="xmark"
+            size={12}
+            tintColorClassName="accent-icon-muted"
+            type="monochrome"
+          />
+        </Pressable>
+      )}
+    </View>
+  );`,
+        `      {heardNothing ? null : (
+        <Pressable
+          accessibilityLabel={gt\`Dismiss voice input error\`}
+          accessibilityRole="button"
+          className="size-7 items-center justify-center active:opacity-70"
+          hitSlop={8}
+          onPress={props.onDismiss}
+        >
+          <SymbolView
+            name="xmark"
+            size={12}
+            tintColorClassName="accent-icon-muted"
+            type="monochrome"
+          />
+        </Pressable>
+      )}
+    </>
+  );
+  if (Platform.OS === "android" && props.floating) {
+    return (
+      <LiquidGlassSurface
+        look="card"
+        dark={themeAppearance === "dark"}
+        cornerRadius={24}
+        accentColor={heardNothing ? null : themeVariables["--color-danger-foreground"]}
+        accentOpacity={heardNothing ? null : 0.14}
+        className="min-w-0 flex-row items-center gap-2 px-4 py-3"
+      >
+        {content}
+      </LiquidGlassSurface>
+    );
+  }
+  return (
+    <View
+      className={cn(
+        "min-w-0 flex-row items-center gap-2 px-4 py-3",
+        props.floating && "rounded-3xl border border-border bg-card",
+      )}
+    >
+      {content}
+    </View>
+  );`,
+        "ComposerDictationError Android floating glass",
+      );
+    },
+  );
 }
 
 for (const [file, mock] of [

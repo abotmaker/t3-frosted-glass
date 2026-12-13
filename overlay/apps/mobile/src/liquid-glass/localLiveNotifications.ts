@@ -6,7 +6,7 @@ import type { RelayAgentActivityAggregateState } from "@t3tools/contracts/relay"
 import {
   type AgentAwarenessState,
   projectThreadAwarenessV2,
-  subagentAwaitsUser,
+  subagentUserWait,
   type SubagentRequestAwareness,
 } from "@t3tools/shared/agentAwareness";
 import * as DateTime from "effect/DateTime";
@@ -75,13 +75,13 @@ function projectLocalAwareness(
   for (const thread of threads) {
     if (thread.archivedAt !== null || thread.deletedAt !== null) continue;
     const parentId = thread.lineage.parentThreadId;
-    if (!parentId || !subagentAwaitsUser(thread)) continue;
-    const req = thread.pendingRuntimeRequest;
-    if (!req) continue;
+    if (!parentId) continue;
+    const wait = subagentUserWait(thread);
+    if (!wait) continue;
     const candidate: SubagentRequestAwareness = {
-      requestId: req.id,
+      requestId: wait.id,
       updatedAt: thread.updatedAt,
-      waitsForInput: req.kind === "user_input",
+      waitsForInput: wait.waitsForInput,
     };
     const existing = subagentRequestsByParent.get(parentId);
     if (!existing || DateTime.isGreaterThan(candidate.updatedAt, existing.updatedAt)) {

@@ -197,7 +197,7 @@ echo "==> Ensuring workspace dependencies are up to date..."
 # ---------------------------------------------------------------------------
 if [[ "$DO_TESTS" -eq 1 ]]; then
   echo "==> Running mobile typecheck..."
-  (cd "$MOBILE_DIR" && "${PNPM_CMD[@]}" run typecheck)
+  (cd "$MOBILE_DIR" && "${PNPM_CMD[@]}" exec effect-tsgo tsrs --noEmit)
   echo "==> Running Liquid Glass + critical mobile unit tests..."
   (cd "$MOBILE_DIR" && "${PNPM_CMD[@]}" exec vp test run \
     src/liquid-glass/localLiveNotifications.test.ts \
@@ -260,16 +260,16 @@ export EXPO_NO_TYPESCRIPT_SETUP=1
 (cd "$MOBILE_DIR" && "${PNPM_CMD[@]}" exec expo prebuild --clean --platform android)
 
 echo "==> Running native t3-liquid-glass & t3-agent-notifications Kotlin unit tests..."
-(cd "$MOBILE_DIR/android" && ./gradlew :t3-liquid-glass:testDebugUnitTest :t3-agent-notifications:testDebugUnitTest --no-daemon)
+(cd "$MOBILE_DIR/android" && ./gradlew :t3-liquid-glass:testDebugUnitTest :t3-agent-notifications:testDebugUnitTest --max-workers=2 --no-parallel --no-daemon)
 
 if [[ "$BUILD_TYPE" == "release" ]]; then
   echo "==> Building standalone signed Release APK (arm64-v8a)..."
-  (cd "$MOBILE_DIR/android" && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon)
+  (cd "$MOBILE_DIR/android" && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=2 --no-parallel --no-daemon)
   APK_SRC="$MOBILE_DIR/android/app/build/outputs/apk/release/app-release.apk"
   APK_DST="$DIST_DIR/T3Code-Glass-${UPSTREAM_SHA}-release.apk"
 else
   echo "==> Building Debug APK (arm64-v8a)..."
-  (cd "$MOBILE_DIR/android" && ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon)
+  (cd "$MOBILE_DIR/android" && ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --max-workers=2 --no-parallel --no-daemon)
   APK_SRC="$MOBILE_DIR/android/app/build/outputs/apk/debug/app-debug.apk"
   APK_DST="$DIST_DIR/T3Code-Glass-${UPSTREAM_SHA}-debug.apk"
 fi
