@@ -566,8 +566,7 @@ import { AppText as Text } from "./AppText";`,
   readonly footer?: string;
 }) {
   const { themeAppearance } = useAppearancePreferences();
-  const cardRadius =
-    Platform.OS === "android" ? MOBILE_SHAPE.group.android : MOBILE_SHAPE.group.ios;
+  const cardRadius = LIST_SECTION_RADIUS;
   return (`,
     "ListSection appearance hook",
   );
@@ -576,10 +575,7 @@ import { AppText as Text } from "./AppText";`,
     out,
     `      <View
         className="overflow-hidden border-continuous bg-grouped-card"
-        style={{
-          borderRadius:
-            Platform.OS === "android" ? MOBILE_SHAPE.group.android : MOBILE_SHAPE.group.ios,
-        }}
+        style={{ borderRadius: LIST_SECTION_RADIUS }}
       >
         {props.children}
       </View>`,
@@ -1189,7 +1185,7 @@ patchFile("src/features/home/HomeScreen.tsx", "android-thread-row-layout", (src)
 patchFile("src/features/threads/ThreadFeed.tsx", "incremental-wide-markdown", (src) => {
   let out = replaceOnce(src,
     'import { hasWideMarkdownBlock } from "../../lib/wideMarkdownBlocks";',
-    'import { createWideMarkdownDetector } from "../../liquid-glass/wideMarkdownLayout";',
+    'import { hasWideMarkdownBlock } from "../../lib/wideMarkdownBlocks";\nimport { createWideMarkdownDetector } from "../../liquid-glass/wideMarkdownLayout";',
     "streaming layout import");
   out = replaceOnce(out, "memo(function ThreadFeed(props: ThreadFeedProps) {",
     "memo(function ThreadFeed(props: ThreadFeedProps) {\n  const [isWideMarkdown] = useState(() => createWideMarkdownDetector(WIDE_MARKDOWN_BLOCK_OPTIONS));",
@@ -1199,8 +1195,8 @@ patchFile("src/features/threads/ThreadFeed.tsx", "incremental-wide-markdown", (s
     "feed row layout detector type");
   out = replaceOnce(out, "{renderFeedEntry(info, {", "{renderFeedEntry(info, {\n            isWideMarkdown,",
     "feed row layout detector");
-  return replaceOnce(out, "hasWideMarkdownBlock(renderedText, WIDE_MARKDOWN_BLOCK_OPTIONS)",
-    "props.isWideMarkdown(renderedText, message.streaming === true)", "streaming layout check");
+  return replaceOnce(out, "    const hasWideBlock = hasWideMarkdownBlock(renderedText, WIDE_MARKDOWN_BLOCK_OPTIONS);",
+    "    const hasWideBlock = props.isWideMarkdown(renderedText, message.streaming === true);", "streaming layout check");
 }, 'import { createWideMarkdownDetector }');
 
 patchFile("src/features/threads/ThreadFeed.tsx", "thread-feed-glass-user-bubble", (src) => {
@@ -1220,7 +1216,7 @@ import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";`,
             <View
               className="min-w-0 rounded-[20px]"
               style={{
-                backgroundColor: userBubbleColor,
+                backgroundColor: voiceOnly ? undefined : userBubbleColor,
                 maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth,
                 ...(!bubbleBodyVisible
                   ? null
@@ -1236,11 +1232,11 @@ import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";`,
               look="bubble"
               dark={props.themeAppearance === "dark"}
               cornerRadius={20}
-              enabled={Platform.OS === "android"}
+              enabled={Platform.OS === "android" && !voiceOnly}
               style={{
                 minWidth: 0,
                 borderRadius: 20,
-                backgroundColor: Platform.OS === "android" ? undefined : userBubbleColor,
+                backgroundColor: Platform.OS === "android" || voiceOnly ? undefined : userBubbleColor,
                 maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth,
                 ...(!bubbleBodyVisible
                   ? null
@@ -2094,6 +2090,11 @@ import { useGlassFloatingHeaderInset } from "../../liquid-glass/GlassFloatingHea
   return (
     <ScrollView
       {...props}
+      // iOS renders the refresh control as the first child; an empty slot keeps the content
+      // from remounting (and interrupting native animations) when a screen toggles refresh.
+      refreshControl={
+        Platform.OS === "ios" ? (props.refreshControl ?? <></>) : props.refreshControl
+      }
       className={Platform.OS === "ios" && surface ? cn(surface, props.className) : props.className}
       contentInset={
         Platform.OS === "ios" && bottomInset > 0
@@ -2128,7 +2129,7 @@ import { useGlassFloatingHeaderInset } from "../../liquid-glass/GlassFloatingHea
   return (
     <ScrollView
       {...props}
-      refreshControl={refreshControl}
+      refreshControl={Platform.OS === "ios" ? (refreshControl ?? <></>) : refreshControl}
       className={Platform.OS === "ios" && surface ? cn(surface, props.className) : props.className}
       contentInset={
         Platform.OS === "ios" && bottomInset > 0
@@ -3056,25 +3057,23 @@ import {
   out = replaceOnce(
     out,
     `  const { markdown, fileHrefs } = useMemo(() => {
+    const fileLink = inlineCodeFileLinkRegexFor(windowsDrivePaths);
     if (!fileEmbedLabel) {
       return {
         markdown: markdownWithTextDirection(
-          markdownForNativeRendering(props.markdown, ENRICHED_INLINE_FILE_LINK_REGEX),
+          markdownForNativeRendering(props.markdown, fileLink),
           mathEnabled,
         ),
         fileHrefs: new Set<string>(),
       };
     }
-    const content = markdownWithInlineFileLinks(
-      markdownForNativeParsing(props.markdown),
-      ENRICHED_INLINE_FILE_LINK_REGEX,
-    );
+    const content = markdownWithInlineFileLinks(markdownForNativeParsing(props.markdown), fileLink);
     const files = markdownWithFileEmbeds(content, fileEmbedLabel);
     return {
       ...files,
       markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown), mathEnabled),
     };
-  }, [props.markdown, fileEmbedLabel, mathEnabled]);
+  }, [props.markdown, fileEmbedLabel, mathEnabled, windowsDrivePaths]);
   const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
     const urls = [...new Set(links.map((link) => link.url))];
@@ -3085,30 +3084,28 @@ import {
     );
   };`,
     `  const { markdown, fileHrefs } = useMemo(() => {
+    const fileLink = inlineCodeFileLinkRegexFor(windowsDrivePaths);
     if (!fileEmbedLabel || (!props.markdown.includes("![") && !/<img\\b/i.test(props.markdown))) {
       return {
         markdown: getCachedNativeMarkdown(
           props.markdown,
           (input) =>
             markdownWithTextDirection(
-              markdownForNativeRendering(input, ENRICHED_INLINE_FILE_LINK_REGEX),
+              markdownForNativeRendering(input, fileLink),
               mathEnabled,
             ),
-          mathEnabled ? "math:1" : "math:0",
+          \`\${mathEnabled ? "math:1" : "math:0"};windows:\${windowsDrivePaths === false ? "0" : "1"}\`,
         ),
         fileHrefs: EMPTY_FILE_HREFS,
       };
     }
-    const content = markdownWithInlineFileLinks(
-      markdownForNativeParsing(props.markdown),
-      ENRICHED_INLINE_FILE_LINK_REGEX,
-    );
+    const content = markdownWithInlineFileLinks(markdownForNativeParsing(props.markdown), fileLink);
     const files = markdownWithFileEmbeds(content, fileEmbedLabel);
     return {
       ...files,
       markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown), mathEnabled),
     };
-  }, [props.markdown, fileEmbedLabel, mathEnabled]);
+  }, [props.markdown, fileEmbedLabel, mathEnabled, windowsDrivePaths]);
   const initialLinkUrls = useMemo(
     () => getCachedMarkdownLinkUrls(markdown, parseMarkdownAst),
     [markdown],
@@ -3200,10 +3197,12 @@ export function ThreadDetailScreen(props: ThreadDetailScreenProps) {`,
     out,
     `  const [composerHeight, setComposerHeight] = useState<number | null>(null);
   // The composer animates its height and reports a layout every frame. The feed follows those
-  // frames on the UI thread through onComposerLayout; this is only an estimate, so committing
+  // frames on the UI thread through measureComposerOverlay; this is only an estimate, so committing
   // each frame would re-render the whole screen for the length of the animation.
   const composerHeightSettle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const liveComposerHeight = useSharedValue(0);
   const handleComposerHeightChange = (height: number) => {
+    liveComposerHeight.set(height);
     setComposerHeight((current) => current ?? height);
     if (composerHeightSettle.current !== null) clearTimeout(composerHeightSettle.current);
     composerHeightSettle.current = setTimeout(() => {
@@ -3213,10 +3212,12 @@ export function ThreadDetailScreen(props: ThreadDetailScreenProps) {`,
   };`,
     `  const [composerHeight, setComposerHeight] = useState<number | null>(() => lastThreadComposerHeight);
   // The composer animates its height and reports a layout every frame. The feed follows those
-  // frames on the UI thread through onComposerLayout; this is only an estimate, so committing
+  // frames on the UI thread through measureComposerOverlay; this is only an estimate, so committing
   // each frame would re-render the whole screen for the length of the animation.
   const composerHeightSettle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const liveComposerHeight = useSharedValue(0);
   const handleComposerHeightChange = (height: number) => {
+    liveComposerHeight.set(height);
     if (height > 0) lastThreadComposerHeight = height;
     setComposerHeight((current) =>
       current !== null && Math.abs(current - height) <= 1 ? current : (current ?? height),
@@ -3309,23 +3310,14 @@ patchFile("src/components/ProviderIcon.tsx", "provider-instance-badge-glass-cont
   );
   out = replaceOnce(
     out,
-    `            className={cn(
-              !accentColor && "bg-card",
-              !props.surfaceColor && (props.surfaceClassName ?? "border-screen"),
-            )}`,
-    `            className={cn(
-              !accentColor && "bg-card android:bg-card-alt",
-              !visibleSurfaceColor &&
-                (props.surfaceClassName && props.surfaceClassName !== "border-screen"
-                  ? props.surfaceClassName
-                  : "border-screen android:border-border"),
-            )}`,
+    `      className={props.surfaceColor ? undefined : (props.surfaceClassName ?? "border-screen")}`,
+    `      className={visibleSurfaceColor ? undefined : (props.surfaceClassName && props.surfaceClassName !== "border-screen" ? props.surfaceClassName : "border-screen android:border-border")}`,
     "ProviderIcon badge glass surface & border",
   );
   return replaceOnce(
     out,
-    `              ...(props.surfaceColor ? { borderColor: props.surfaceColor } : {}),`,
-    `              ...(visibleSurfaceColor ? { borderColor: visibleSurfaceColor } : {}),`,
+    `        ...(props.surfaceColor ? { borderColor: props.surfaceColor } : {}),`,
+    `        ...(visibleSurfaceColor ? { borderColor: visibleSurfaceColor } : {}),`,
     "ProviderIcon badge visible borderColor",
   );
 });
@@ -3579,13 +3571,13 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
     out = replaceOnce(
       out,
       `          <Pressable
-            key={node.run.runId}
+            key={\`\${environmentId}:\${node.run.runId}\`}
             accessibilityRole="button"
             accessibilityLabel={\`\${node.run.title}, \${state.word}\`}
             onPress={() =>
               navigation.dispatch(
                 StackActions.push("WorkflowRun", {
-                  environmentId: props.environmentId,
+                  environmentId,
                   runId: node.run.runId,
                 }),
               )
@@ -3593,12 +3585,12 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
             className="flex-row items-center gap-2 rounded-2xl bg-grouped-card p-3 active:opacity-70"
           >`,
       `          <WorkflowRunsAboutCard
-            key={node.run.runId}
+            key={\`\${environmentId}:\${node.run.runId}\`}
             accessibilityLabel={\`\${node.run.title}, \${state.word}\`}
             onPress={() =>
               navigation.dispatch(
                 StackActions.push("WorkflowRun", {
-                  environmentId: props.environmentId,
+                  environmentId,
                   runId: node.run.runId,
                 }),
               )
@@ -4365,7 +4357,12 @@ import { useAppearancePreferences } from "./appearance/AppearancePreferencesProv
             fullWidth
             disabled={!ready || isDefaultSidebarRowLayout(layout, MOBILE_DEFAULT_STORED_LAYOUT)}
             onPress={() => {
-              void save({ threadRowLayout: {} });
+              void save({
+                transform: (current) => ({
+                  threadRowLayout: {},
+                  threadRowLayoutSetAt: editedAt(current),
+                }),
+              });
             }}
           />
         </View>`,
@@ -4376,7 +4373,12 @@ import { useAppearancePreferences } from "./appearance/AppearancePreferencesProv
             fullWidth
             disabled={!ready || isDefaultSidebarRowLayout(layout, MOBILE_DEFAULT_STORED_LAYOUT)}
             onPress={() => {
-              void save({ threadRowLayout: {} });
+              void save({
+                transform: (current) => ({
+                  threadRowLayout: {},
+                  threadRowLayoutSetAt: editedAt(current),
+                }),
+              });
             }}
           />
         </ThreadRowActionGlassPill>`,
@@ -5571,6 +5573,45 @@ for (const [file, mock] of [
       : replaceOnce(src, 'vi.mock("../../../components/ui/WorkspaceAppBar.android",', `${MARKER}\n${mock}\nvi.mock("../../../components/ui/WorkspaceAppBar.android",`, `${file} native view mocks`),
   );
 }
+
+patchFile("src/features/threads/ThreadGroupEditSheet.tsx", "thread-group-editor-glass-inputs", (src) => {
+  let out = replaceOnce(src,
+    'import { useState } from "react";',
+    `${MARKER}\nimport { useState, type ComponentProps } from "react";\nimport { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";\nimport { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";`,
+    "thread group input imports");
+  out = replaceOnce(out, 'import { Pressable, View } from "react-native";',
+    'import { Platform, Pressable, View } from "react-native";', "thread group platform import");
+  out = replaceOnce(out, '        <AppTextInput\n          className={`${inputStyle} flex-1`}',
+    '        <ThreadGroupGlassInput\n          fill\n          className={inputStyle}', "thread group name input");
+  out = replaceOnce(out, '      <AppTextInput\n        key={draft.mode}',
+    '      <ThreadGroupGlassInput\n        key={draft.mode}', "thread group icon search input");
+  return out + `
+function ThreadGroupGlassInput({ fill, ...props }: ComponentProps<typeof AppTextInput> & { readonly fill?: boolean }) {
+  const { themeAppearance } = useAppearancePreferences();
+  if (Platform.OS !== "android") return <AppTextInput {...props} className={fill ? \`\${props.className} flex-1\` : props.className} />;
+  return (
+    <LiquidGlassSurface look="input" dark={themeAppearance === "dark"} cornerRadius={12} style={fill ? { flex: 1 } : undefined}>
+      <AppTextInput {...props} className={\`\${props.className ?? ""} bg-transparent\`} />
+    </LiquidGlassSurface>
+  );
+}
+`;
+});
+
+patchFile("src/features/pull-requests/PullRequestBodyToggle.tsx", "pull-request-body-toggle-glass", (src) => {
+  let out = replaceOnce(src, 'import { Pressable, View } from "react-native";',
+    `${MARKER}\nimport type { ReactNode } from "react";\nimport { Platform, Pressable, View } from "react-native";\nimport { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";\nimport { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";`, "PR body toggle imports");
+  out = replaceOnce(out, '        <View className="flex-row items-center gap-1.5 rounded-full border border-foreground/15 bg-grouped-card px-3 py-1">',
+    '        <PullRequestBodyToggleSurface>', "PR body toggle open");
+  out = replaceOnce(out, '        </View>\n      </Pressable>', '        </PullRequestBodyToggleSurface>\n      </Pressable>', "PR body toggle close");
+  return out + `
+function PullRequestBodyToggleSurface({ children }: { readonly children: ReactNode }) {
+  const { themeAppearance } = useAppearancePreferences();
+  if (Platform.OS !== "android") return <View className="flex-row items-center gap-1.5 rounded-full border border-foreground/15 bg-grouped-card px-3 py-1">{children}</View>;
+  return <LiquidGlassSurface look="tonal" dark={themeAppearance === "dark"} cornerRadius={999} className="flex-row items-center gap-1.5 px-3 py-1">{children}</LiquidGlassSurface>;
+}
+`;
+});
 
 console.log("\n[hooks] Integration summary:");
 for (const entry of results) {
