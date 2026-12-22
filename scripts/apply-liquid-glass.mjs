@@ -550,53 +550,32 @@ import { AppText as Text } from "./AppText";`,
 
   out = replaceOnce(
     out,
-    `export function ListSection(props: {
-  readonly title?: string;
-  readonly titleIcon?: ReactNode;
-  readonly trailing?: ReactNode;
-  readonly children: ReactNode;
-  readonly footer?: string;
-}) {
-  return (`,
-    `export function ListSection(props: {
-  readonly title?: string;
-  readonly titleIcon?: ReactNode;
-  readonly trailing?: ReactNode;
-  readonly children: ReactNode;
-  readonly footer?: string;
-}) {
+    `}) {
+  return (
+    <View className="gap-2">`,
+    `}) {
   const { themeAppearance } = useAppearancePreferences();
   const cardRadius = LIST_SECTION_RADIUS;
-  return (`,
+  return (
+    <View className="gap-2">`,
     "ListSection appearance hook",
   );
 
-  out = replaceOnce(
-    out,
-    `      <View
+  const cardStart = `      <View
         className="overflow-hidden border-continuous bg-grouped-card"
         style={{ borderRadius: LIST_SECTION_RADIUS }}
-      >
-        {props.children}
-      </View>`,
-    `      {Platform.OS === "android" ? (
-        <LiquidGlassSurface
-          look="card"
-          dark={themeAppearance === "dark"}
-          cornerRadius={cardRadius}
-        >
-          {props.children}
+      >`;
+  const start = out.indexOf(cardStart);
+  const end = out.indexOf("\n      </View>", start + cardStart.length);
+  if (start < 0 || end < 0) throw new Error("ListSection card anchors missing");
+  const children = out.slice(start + cardStart.length, end);
+  out = out.slice(0, start) + `      {Platform.OS === "android" ? (
+        <LiquidGlassSurface look="card" dark={themeAppearance === "dark"} cornerRadius={cardRadius}>${children}
         </LiquidGlassSurface>
       ) : (
-        <View
-          className="overflow-hidden border-continuous bg-grouped-card"
-          style={{ borderRadius: cardRadius }}
-        >
-          {props.children}
-        </View>
-      )}`,
-    "ListSection Android LiquidGlassSurface card",
-  );
+${cardStart}${children}
+      </View>
+      )}` + out.slice(end + "\n      </View>".length);
 
   return out;
 });
@@ -638,45 +617,14 @@ patchFile("src/components/ui/ListActionRow.tsx", "list-action-row-transparent-an
 // Hook 12: ScreenContent.tsx — continuous backdrop without opaque slab wrapper
 // ---------------------------------------------------------------------------
 patchFile("src/components/ui/ScreenContent.tsx", "screen-content-transparent-glass", (src) => {
-  return replaceOnce(
-    src,
-    `  return (
-    <View className={fitToContents ? "shrink bg-header" : "flex-1 bg-header"}>
-      <View
-        className={\`overflow-hidden rounded-t-[28px] \${SURFACE_CLASS_NAMES[surface]}\`}
-        collapsable={false}
-        onLayout={onLayout}
-        style={{
-          flexShrink: 1,
-          flexGrow: fitToContents ? 0 : 1,
-          flexBasis: fitToContents ? "auto" : 0,
-          marginHorizontal: (insetHorizontal ?? layout.usesSplitView) ? 4 : 0,
-        }}
-      >
-        {children}
-      </View>
-    </View>
-  );`,
-    `${MARKER}
-  return (
-    <View className={fitToContents ? "shrink bg-transparent" : "flex-1 bg-transparent"}>
-      <View
-        className={\`overflow-hidden \${SURFACE_CLASS_NAMES[surface]}\`}
-        collapsable={false}
-        onLayout={onLayout}
-        style={{
-          flexShrink: 1,
-          flexGrow: fitToContents ? 0 : 1,
-          flexBasis: fitToContents ? "auto" : 0,
-          marginHorizontal: (insetHorizontal ?? layout.usesSplitView) ? 4 : 0,
-        }}
-      >
-        {children}
-      </View>
-    </View>
-  );`,
-    "ScreenContent Android continuous backdrop",
-  );
+  let out = replaceOnce(src,
+    `className={fitToContents ? "shrink bg-header" : "flex-1 bg-header"}`,
+    `${MARKER} className={fitToContents ? "shrink bg-transparent" : "flex-1 bg-transparent"}`,
+    "ScreenContent transparent backdrop");
+  return replaceOnce(out,
+    `overflow-hidden rounded-t-[28px] \${SURFACE_CLASS_NAMES[surface]}`,
+    `overflow-hidden \${SURFACE_CLASS_NAMES[surface]}`,
+    "ScreenContent continuous backdrop");
 });
 
 // ---------------------------------------------------------------------------
@@ -1975,103 +1923,6 @@ patchFile("src/features/keyboard/CommandPalette.tsx", "command-palette-glass-men
 // Floating oval header live-blur support across lists, Settings, Usage, and Threads.
 const floatingHeaderMarker = "/* t3-liquid-glass: floating-header-inset */";
 
-patchFile("src/features/settings/components/SettingsScreen.tsx", "settings-floating-oval-header", (src) => {
-  let out = replaceOnce(
-    src,
-    'import { View } from "react-native";',
-    `${MARKER}
-import { Platform, View } from "react-native";
-import { useToolbarLayout } from "../../../components/ui/useToolbarLayout";
-import {
-  GlassFloatingHeaderInsetContext,
-  useGlassFloatingHeaderInset,
-} from "../../../liquid-glass/GlassFloatingHeaderInset";
-import { LiquidGlassSource } from "../../../liquid-glass/LiquidGlassSource";`,
-    "SettingsScreen floating header imports",
-  );
-  out = replaceOnce(
-    out,
-    `  const surfaceClassName = workspaceRoot || cover ? "bg-screen" : "bg-sheet";
-
-  return (
-    <View collapsable={false} className={\`flex-1 \${surfaceClassName}\`}>
-      <AppBar
-        title={props.title}
-        actions={props.actions}
-        refresh={props.refresh}
-        search={props.search}
-        trailing={props.trailing}
-        menus={props.menus}
-        onBack={workspaceRoot ? undefined : back}
-        guardBack={props.guardBack}
-        hideBottomBorder
-      />
-      <ScreenScrollViewBottomInset value={deviceType === "pad" || compactTabs ? 80 : 0}>
-        <ScreenScrollViewSurface value={surfaceClassName}>
-          <SettingsScreenContent>{props.children}</SettingsScreenContent>
-        </ScreenScrollViewSurface>
-      </ScreenScrollViewBottomInset>
-    </View>
-  );`,
-    `  const surfaceClassName = workspaceRoot || cover ? "bg-screen" : "bg-sheet";
-  const inheritedHeaderInset = useGlassFloatingHeaderInset();
-  const toolbar = useToolbarLayout();
-  const floatOwnBar = Platform.OS === "android" && inheritedHeaderInset === 0;
-  const ownHeaderInset = floatOwnBar
-    ? toolbar.paddingTop + toolbar.height + toolbar.paddingBottom
-    : inheritedHeaderInset;
-
-  const appBar = (
-    <AppBar
-      title={props.title}
-      actions={props.actions}
-      refresh={props.refresh}
-      search={props.search}
-      trailing={props.trailing}
-      menus={props.menus}
-      onBack={workspaceRoot ? undefined : back}
-      guardBack={props.guardBack}
-      hideBottomBorder
-    />
-  );
-
-  const body = (
-    <ScreenScrollViewBottomInset value={deviceType === "pad" || compactTabs ? 80 : 0}>
-      <ScreenScrollViewSurface value={surfaceClassName}>
-        <SettingsScreenContent>{props.children}</SettingsScreenContent>
-      </ScreenScrollViewSurface>
-    </ScreenScrollViewBottomInset>
-  );
-
-  if (floatOwnBar) {
-    return (
-      <View collapsable={false} className={\`flex-1 \${surfaceClassName}\`}>
-        <LiquidGlassSource style={{ flex: 1 }}>
-          <GlassFloatingHeaderInsetContext value={ownHeaderInset}>
-            {body}
-          </GlassFloatingHeaderInsetContext>
-        </LiquidGlassSource>
-        <View
-          pointerEvents="box-none"
-          style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 20 }}
-        >
-          {appBar}
-        </View>
-      </View>
-    );
-  }
-
-  return (
-    <View collapsable={false} className={\`flex-1 \${surfaceClassName}\`}>
-      {appBar}
-      {body}
-    </View>
-  );`,
-    "SettingsScreen floating header layout",
-  );
-  return out;
-});
-
 patchFile("src/components/ui/ScreenScrollView.tsx", "screen-scroll-view-floating-inset", (src) => {
   let out = replaceOnce(
     src,
@@ -2957,178 +2808,6 @@ export function parseMarkdownAst(markdown: string): Root {
   return parser.parse(markdown);
 }`,
     "markdownDocument cached parser",
-  );
-  return out;
-}, markdownCacheMarker);
-
-patchFile("src/native/EnrichedMarkdownText.tsx", "enriched-markdown-fast-cache", (src) => {
-  let out = replaceOnce(
-    src,
-    `  markdownWithTextDirection,
-} from "../lib/markdownDocument";`,
-    `  markdownWithTextDirection,
-  parseMarkdownAst,
-} from "../lib/markdownDocument";`,
-    "EnrichedMarkdownText parseMarkdownAst import",
-  );
-  out = replaceOnce(
-    out,
-    `import { useGT } from "gt-react-native";`,
-    `${markdownCacheMarker}
-import { useGT } from "gt-react-native";
-import {
-  EMPTY_FILE_HREFS,
-  getCachedEnrichedStaticLabels,
-  getCachedMarkdownLinkUrls,
-  getCachedNativeMarkdown,
-} from "../liquid-glass/markdownParseCache";`,
-    "EnrichedMarkdownText cache imports",
-  );
-  out = replaceOnce(
-    out,
-    `  // The library fills in {n}, {content} and {speech} itself when VoiceOver or TalkBack speaks.
-  const accessibilityLabels = useMemo<AccessibilityLabels>(
-    () => ({
-      list: {
-        bulletPoint: gt\`Bullet point\`,
-        nestedBulletPoint: gt\`Nested bullet point\`,
-        orderedItem: gt\`List item \${{ n: "{n}" }}\`,
-        nestedOrderedItem: gt\`Nested list item \${{ n: "{n}" }}\`,
-      },
-      blockquote: { quote: gt\`Blockquote\`, nestedQuote: gt\`Nested blockquote\` },
-      table: { row: gt\`Row \${{ n: "{n}" }}: \${{ content: "{content}" }}\` },
-      math: { equation: gt\`Math: \${{ speech: "{speech}" }}\` },
-      codeBlock: { wrap: gt\`Wrap lines\`, unwrap: gt\`Disable line wrap\` },
-      rotor: {
-        headings: gt({ context: "screen reader rotor category" })\`Headings\`,
-        links: gt({ context: "screen reader rotor category" })\`Links\`,
-        images: gt({ context: "screen reader rotor category" })\`Images\`,
-      },
-    }),
-    [gt],
-  );
-  // The library's built-in selection menu items default to English labels.
-  const selectionMenuConfig = useMemo<TextSelectionMenuConfig>(
-    () => ({
-      copy: { label: gt({ context: "verb" })\`Copy\` },
-      copyAsMarkdown: { label: gt\`Copy as Markdown\` },
-      copyImageUrl: {
-        label: gt\`Copy Image URL\`,
-        pluralLabels: { other: gt\`Copy \${{ count: "{count}" }} Image URLs\` },
-      },
-    }),
-    [gt],
-  );`,
-    `  // The library fills in {n}, {content} and {speech} itself when VoiceOver or TalkBack speaks.
-  // The library's built-in selection menu items default to English labels.
-  const { accessibilityLabels, selectionMenuConfig } = useMemo(
-    () =>
-      getCachedEnrichedStaticLabels(gt, () => ({
-        accessibilityLabels: {
-          list: {
-            bulletPoint: gt\`Bullet point\`,
-            nestedBulletPoint: gt\`Nested bullet point\`,
-            orderedItem: gt\`List item \${{ n: "{n}" }}\`,
-            nestedOrderedItem: gt\`Nested list item \${{ n: "{n}" }}\`,
-          },
-          blockquote: { quote: gt\`Blockquote\`, nestedQuote: gt\`Nested blockquote\` },
-          table: { row: gt\`Row \${{ n: "{n}" }}: \${{ content: "{content}" }}\` },
-          math: { equation: gt\`Math: \${{ speech: "{speech}" }}\` },
-          codeBlock: { wrap: gt\`Wrap lines\`, unwrap: gt\`Disable line wrap\` },
-          rotor: {
-            headings: gt({ context: "screen reader rotor category" })\`Headings\`,
-            links: gt({ context: "screen reader rotor category" })\`Links\`,
-            images: gt({ context: "screen reader rotor category" })\`Images\`,
-          },
-        } satisfies AccessibilityLabels,
-        selectionMenuConfig: {
-          copy: { label: gt({ context: "verb" })\`Copy\` },
-          copyAsMarkdown: { label: gt\`Copy as Markdown\` },
-          copyImageUrl: {
-            label: gt\`Copy Image URL\`,
-            pluralLabels: { other: gt\`Copy \${{ count: "{count}" }} Image URLs\` },
-          },
-        } satisfies TextSelectionMenuConfig,
-      })),
-    [gt],
-  );`,
-    "EnrichedMarkdownText shared static labels",
-  );
-  out = replaceOnce(
-    out,
-    `  const { markdown, fileHrefs } = useMemo(() => {
-    const fileLink = inlineCodeFileLinkRegexFor(windowsDrivePaths);
-    if (!fileEmbedLabel) {
-      return {
-        markdown: markdownWithTextDirection(
-          markdownForNativeRendering(props.markdown, fileLink),
-          mathEnabled,
-        ),
-        fileHrefs: new Set<string>(),
-      };
-    }
-    const content = markdownWithInlineFileLinks(markdownForNativeParsing(props.markdown), fileLink);
-    const files = markdownWithFileEmbeds(content, fileEmbedLabel);
-    return {
-      ...files,
-      markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown), mathEnabled),
-    };
-  }, [props.markdown, fileEmbedLabel, mathEnabled, windowsDrivePaths]);
-  const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
-  const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
-    const urls = [...new Set(links.map((link) => link.url))];
-    setParsedLinkUrls((previous) =>
-      previous.length === urls.length && previous.every((url, index) => url === urls[index])
-        ? previous
-        : urls,
-    );
-  };`,
-    `  const { markdown, fileHrefs } = useMemo(() => {
-    const fileLink = inlineCodeFileLinkRegexFor(windowsDrivePaths);
-    if (!fileEmbedLabel || (!props.markdown.includes("![") && !/<img\\b/i.test(props.markdown))) {
-      return {
-        markdown: getCachedNativeMarkdown(
-          props.markdown,
-          (input) =>
-            markdownWithTextDirection(
-              markdownForNativeRendering(input, fileLink),
-              mathEnabled,
-            ),
-          \`\${mathEnabled ? "math:1" : "math:0"};windows:\${windowsDrivePaths === false ? "0" : "1"}\`,
-        ),
-        fileHrefs: EMPTY_FILE_HREFS,
-      };
-    }
-    const content = markdownWithInlineFileLinks(markdownForNativeParsing(props.markdown), fileLink);
-    const files = markdownWithFileEmbeds(content, fileEmbedLabel);
-    return {
-      ...files,
-      markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown), mathEnabled),
-    };
-  }, [props.markdown, fileEmbedLabel, mathEnabled, windowsDrivePaths]);
-  const initialLinkUrls = useMemo(
-    () => getCachedMarkdownLinkUrls(markdown, parseMarkdownAst),
-    [markdown],
-  );
-  const [overrideLinks, setOverrideLinks] = useState<{
-    readonly markdown: string;
-    readonly urls: ReadonlyArray<string>;
-  } | null>(null);
-  const parsedLinkUrls =
-    overrideLinks !== null && overrideLinks.markdown === markdown
-      ? overrideLinks.urls
-      : initialLinkUrls;
-  const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
-    const urls = [...new Set(links.map((link) => link.url))];
-    if (
-      parsedLinkUrls.length === urls.length &&
-      parsedLinkUrls.every((url, index) => url === urls[index])
-    ) {
-      return;
-    }
-    setOverrideLinks({ markdown, urls });
-  };`,
-    "EnrichedMarkdownText cached single-pass markdown transform and render-1 link seeding",
   );
   return out;
 }, markdownCacheMarker);
@@ -4839,78 +4518,40 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
   );`,
         "MissingWorkspaceCard close glass card",
       );
-      out = replaceOnce(
-        out,
-        `      {mode === "project" ? (
-        <View className="gap-2">
-          {projects.map((project) => (
-            <Pressable
-              key={project.id}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: selection === project.id }}
-              disabled={pending}
-              onPress={() => setSelection(project.id)}
-              className={
-                selection === project.id
-                  ? "rounded-xl border border-primary bg-subtle p-3"
-                  : "rounded-xl border border-subtle-strong p-3"
-              }
-            >
-              <Text className="font-t3-medium">{project.title}</Text>
-              <Text className="font-mono text-xs text-foreground-secondary">
-                {project.workspaceRoot}
-              </Text>
-            </Pressable>
-          ))}
-          {!current?.isScratch ? (
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ checked: selection === "scratch" }}
-              disabled={pending}
-              onPress={() => setSelection("scratch")}
-              className={
-                selection === "scratch"
-                  ? "rounded-xl border border-primary bg-subtle p-3"
-                  : "rounded-xl border border-subtle-strong p-3"
-              }
-            >
-              <Text className="font-t3-medium">
-                <T>No project</T>
-              </Text>
-            </Pressable>
+      out = replaceOnce(out,
+        `  const { environmentId, threadId, mode } = route.params;`,
+        `  const { environmentId, threadId, mode } = route.params;
+  const { themeAppearance } = useAppearancePreferences();`,
+        "ThreadWorkspaceSheet appearance");
+      out = replaceOnce(out,
+        `            <Pressable
+              key={project.id}`,
+        `            <LiquidGlassSurface key={project.id} look="card" dark={themeAppearance === "dark"} cornerRadius={11}>
+            <Pressable`,
+        "ThreadWorkspaceSheet project card open");
+      out = replaceOnce(out,
+        `            </Pressable>
+          ))}`,
+        `            </Pressable>
+            </LiquidGlassSurface>
+          ))}`,
+        "ThreadWorkspaceSheet project card close");
+      out = replaceOnce(out,
+        `          {!current?.isScratch ? (
+            <Pressable`,
+        `          {!current?.isScratch ? (
+            <LiquidGlassSurface look="card" dark={themeAppearance === "dark"} cornerRadius={11}>
+            <Pressable`,
+        "ThreadWorkspaceSheet scratch card open");
+      out = replaceOnce(out,
+        `            </Pressable>
           ) : null}
-        </View>
-      ) : null}`,
-        `      {mode === "project" ? (
-        <View className="gap-2">
-          {projects.map((project) => (
-            <WorkspaceChoiceGlassCard
-              key={project.id}
-              selected={selection === project.id}
-              disabled={pending}
-              onPress={() => setSelection(project.id)}
-            >
-              <Text className="font-t3-medium">{project.title}</Text>
-              <Text className="font-mono text-xs text-foreground-secondary">
-                {project.workspaceRoot}
-              </Text>
-            </WorkspaceChoiceGlassCard>
-          ))}
-          {!current?.isScratch ? (
-            <WorkspaceChoiceGlassCard
-              selected={selection === "scratch"}
-              disabled={pending}
-              onPress={() => setSelection("scratch")}
-            >
-              <Text className="font-t3-medium">
-                <T>No project</T>
-              </Text>
-            </WorkspaceChoiceGlassCard>
+        </View>`,
+        `            </Pressable>
+            </LiquidGlassSurface>
           ) : null}
-        </View>
-      ) : null}`,
-        "ThreadWorkspaceSheet choice glass cards",
-      );
+        </View>`,
+        "ThreadWorkspaceSheet scratch card close");
       return (
         out +
         `
@@ -4937,53 +4578,13 @@ function MissingWorkspaceGlassCard(props: { readonly children: ReactNode }) {
   );
 }
 
-function WorkspaceChoiceGlassCard(props: {
-  readonly selected: boolean;
-  readonly disabled: boolean;
-  readonly onPress: () => void;
-  readonly children: ReactNode;
-}) {
-  const { themeAppearance, themeVariables } = useAppearancePreferences();
-  if (Platform.OS === "android") {
-    return (
-      <Pressable
-        accessibilityRole="radio"
-        accessibilityState={{ checked: props.selected }}
-        disabled={props.disabled}
-        onPress={props.onPress}
-        className={
-          props.selected
-            ? "overflow-hidden rounded-xl border border-primary active:opacity-70"
-            : "overflow-hidden rounded-xl border border-transparent active:opacity-70"
-        }
-      >
-        <LiquidGlassSurface
-          look="card"
-          dark={themeAppearance === "dark"}
-          cornerRadius={11}
-          accentColor={props.selected ? themeVariables["--color-primary"] : null}
-          accentOpacity={props.selected ? 0.14 : null}
-          className="p-3"
-        >
-          {props.children}
-        </LiquidGlassSurface>
-      </Pressable>
-    );
-  }
+function WorkspaceChoiceSurface(props: { readonly children: ReactNode }) {
+  const { themeAppearance } = useAppearancePreferences();
+  if (Platform.OS !== "android") return <>{props.children}</>;
   return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: props.selected }}
-      disabled={props.disabled}
-      onPress={props.onPress}
-      className={
-        props.selected
-          ? "rounded-xl border border-primary bg-subtle p-3"
-          : "rounded-xl border border-subtle-strong p-3"
-      }
-    >
+    <LiquidGlassSurface look="card" dark={themeAppearance === "dark"} cornerRadius={11}>
       {props.children}
-    </Pressable>
+    </LiquidGlassSurface>
   );
 }
 `

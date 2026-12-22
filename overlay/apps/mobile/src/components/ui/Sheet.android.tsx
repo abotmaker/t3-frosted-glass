@@ -1,3 +1,4 @@
+import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { FormSheet } from "react-native-screens";
@@ -15,14 +16,18 @@ export type { SheetProps } from "./Sheet.types";
 
 export function Sheet(props: SheetProps) {
   const { themeAppearance, themeVariables } = useAppearancePreferences();
+  const gt = useGT();
   const dark = themeAppearance === "dark";
   const [isOpen, setIsOpen] = useState(true);
+  const { confirm, page } = props;
+  const close = props.dismissDisabled ? undefined : () => setIsOpen(false);
   return (
     <FormSheet
       isOpen={isOpen}
-      detents={[0.5, 0.9]}
+      detents={props.fullHeight ? [0.9] : [0.5, 0.9]}
       prefersGrabberVisible={false}
-      preventNativeDismiss={props.dismissDisabled}
+      preventNativeDismiss={props.dismissDisabled || page !== undefined}
+      onNativeDismissPrevented={page?.onBack}
       nativeContainerStyle={{ backgroundColor: dark ? GLASS_BACKDROP_BASE_DARK : GLASS_BACKDROP_BASE_LIGHT }}
       onDismiss={props.onClose}
       onNativeDismiss={props.onClose}
@@ -32,14 +37,25 @@ export function Sheet(props: SheetProps) {
           {/* Android FormSheet does not bound flex children. */}
           <View collapsable={false} className="absolute inset-0">
             <LiquidGlassBackdrop dark={dark} accentColor={themeVariables["--color-primary"]}>
-              <AppBar
-                sheet
-                title={props.title}
-                onBack={props.dismissDisabled ? undefined : () => setIsOpen(false)}
-                hideBottomBorder
-              />
-              <ScreenContent>
-                <SheetOpenContext value={isOpen}>{props.children}</SheetOpenContext>
+              {page ? (
+                <AppBar sheet title={page.title} onBack={page.onBack} hideBottomBorder />
+              ) : (
+                <AppBar
+                  sheet
+                  title={props.title}
+                  hideBottomBorder
+                  {...(confirm
+                    ? { confirm, onClose: close, closeAccessibilityLabel: gt`Cancel` }
+                    : { onBack: close })}
+                />
+              )}
+              <ScreenContent avoidsKeyboard={confirm !== undefined}>
+                <SheetOpenContext value={isOpen}>
+                  <View collapsable={false} className={page ? "hidden" : "flex-1"}>
+                    {props.children}
+                  </View>
+                  {page?.children}
+                </SheetOpenContext>
               </ScreenContent>
               <View
                 pointerEvents="none"
