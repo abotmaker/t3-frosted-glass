@@ -1,7 +1,9 @@
 import { ManagedRelay } from "@t3tools/client-runtime/relay";
 import { enabledEnvironmentIds } from "@t3tools/client-runtime/state/connections";
 import { settleAsyncResult } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, OrchestrationProjectShell, OrchestrationV2ThreadShell, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import type { RelayAgentActivityAggregateState } from "@t3tools/contracts/relay";
 import {
   type AgentAwarenessState,

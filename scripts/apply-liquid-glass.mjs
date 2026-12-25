@@ -2196,17 +2196,17 @@ import { SettingsScreen } from "./components/SettingsScreen";`,
   );
   out = replaceOnce(
     out,
-    "  const searchInset = useSearchToolbarInset(search);",
-    "  const searchInset = useSearchToolbarInset(search);\n  const floatingHeaderInset = useGlassFloatingHeaderInset();",
+    "  const paddingBottom = useSearchListBottomInset(search);",
+    "  const paddingBottom = useSearchListBottomInset(search);\n  const floatingHeaderInset = useGlassFloatingHeaderInset();",
     "Licenses screen hook",
   );
   return replaceOnce(
     out,
     `        contentContainerStyle={{
-          paddingBottom:`,
+          paddingBottom,`,
     `        contentContainerStyle={{
-          paddingTop: Platform.OS === "android" ? floatingHeaderInset : undefined,
-          paddingBottom:`,
+          paddingTop: floatingHeaderInset,
+          paddingBottom,`,
     "Licenses screen paddingTop",
   );
 });
