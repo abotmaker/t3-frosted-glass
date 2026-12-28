@@ -205,8 +205,8 @@ import "../global.css";`,
 
   out = replaceOnce(
     out,
-    `const { themeAppearance } = useAppearancePreferences();`,
-    `const { themeAppearance, themeVariables } = useAppearancePreferences();`,
+    `const { themeAppearance, themeMode, isReady } = useAppearancePreferences();`,
+    `const { themeAppearance, themeMode, isReady, themeVariables } = useAppearancePreferences();`,
     "App.tsx themeVariables",
   );
 
@@ -611,6 +611,16 @@ patchFile("src/components/ui/ListActionRow.tsx", "list-action-row-transparent-an
       className={Platform.OS === "android" ? "bg-transparent" : "bg-grouped-card"}`,
     "ListActionRow transparent on Android glass card",
   );
+});
+
+patchFile("src/components/ui/ColorRow.android.tsx", "android-color-row-glass", (src) => {
+  const out = replaceOnce(
+    src,
+    '        className="bg-grouped-card"',
+    '        className="bg-transparent"',
+    "ColorRow over the parent list glass",
+  );
+  return `${MARKER}\n${out}`;
 });
 
 // ---------------------------------------------------------------------------
@@ -1364,6 +1374,15 @@ patchFile("src/features/usage/UsageRouteScreen.tsx", "android-glass-usage-charts
     '<UsageCard className={cn("gap-4", props.fill && "flex-1")}>',
     "usage chart glass card",
   );
+  out = replaceRegexOnce(
+    out,
+    /^( +)(<Pressable\n\s+accessibilityRole="button"\n\s+accessibilityLabel=\{gt`Open Wrapped 2026`\}[\s\S]*?^\1<\/Pressable>)/m,
+    (_, indent, card) => {
+      const button = card.replace("rounded-[24px] border-continuous bg-grouped-card ", "");
+      return `${indent}<UsageCard className="p-0">\n${indent}  ${button.replaceAll("\n", "\n  ")}\n${indent}</UsageCard>`;
+    },
+    "Wrapped entry glass card",
+  );
   return replaceOnce(
     out,
     "    </View>\n  );\n}\n\nfunction sessionLabel",
@@ -1596,7 +1615,7 @@ import { AppState, Platform, Pressable, ScrollView, View } from "react-native";
 import { LiquidGlassSurface } from "../../liquid-glass/LiquidGlassSurface";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";`, "linked thread imports");
     out = replaceOnce(out, '    <View className="max-w-[88%] self-end rounded-2xl bg-user-bubble px-3.5 py-2.5">', '    <LinkedUserBubble>', "linked user bubble");
-    out = replaceOnce(out, '    </View>\n  ) : (\n    <SelectableMarkdownText markdown={entry.message.text}', '    </LinkedUserBubble>\n  ) : (\n    <SelectableMarkdownText markdown={entry.message.text}', "linked user bubble end");
+    out = replaceOnce(out, '    </View>\n  ) : (\n    <SelectableMarkdownText\n      markdown={markdownWithCodexArtifactTemplateNames(entry.message.text, m)}', '    </LinkedUserBubble>\n  ) : (\n    <SelectableMarkdownText\n      markdown={markdownWithCodexArtifactTemplateNames(entry.message.text, m)}', "linked user bubble end");
     out = replaceOnce(out, 'className={inInspector ? "flex-1 bg-screen" : "flex-1 bg-sheet"}', 'className={inInspector ? "flex-1 bg-screen android:bg-transparent" : "flex-1 bg-sheet android:bg-transparent"}', "linked thread backdrop");
     return out + `
 function LinkedUserBubble({ children }: { readonly children: React.ReactNode }) {
@@ -5212,6 +5231,101 @@ function PullRequestBodyToggleSurface({ children }: { readonly children: ReactNo
   return <LiquidGlassSurface look="tonal" dark={themeAppearance === "dark"} cornerRadius={999} className="flex-row items-center gap-1.5 px-3 py-1">{children}</LiquidGlassSurface>;
 }
 `;
+});
+
+patchFile("src/features/wrapped/WrappedHorizonVisuals.tsx", "wrapped-reflection-glass-colors", (src) => {
+  const out = replaceOnce(
+    src,
+    "export function T3Reflection({ width }: { readonly width: number }) {",
+    `${MARKER}
+export function T3Reflection({ width, palette = START }: {
+  readonly width: number;
+  readonly palette?: { readonly accent: string; readonly water: string; readonly bg: string };
+}) {`,
+    "Wrapped reflection palette",
+  );
+  return out.replaceAll("START.", "palette.");
+});
+
+patchFile("src/features/wrapped/WrappedRouteScreen.tsx", "wrapped-android-glass", (src) => {
+  let out = replaceOnce(
+    src,
+    'import { Alert, Pressable, ScrollView, StatusBar, useWindowDimensions, View } from "react-native";',
+    `${MARKER}
+import { Alert, Platform, Pressable, ScrollView, StatusBar, useWindowDimensions, View } from "react-native";`,
+    "Wrapped platform import",
+  );
+  out = replaceOnce(
+    out,
+    "const EASE = Easing.bezier(0.22, 1, 0.36, 1);",
+    `const EASE = Easing.bezier(0.22, 1, 0.36, 1);
+const android = Platform.OS === "android";`,
+    "Wrapped Android flag",
+  );
+  out = replaceOnce(
+    out,
+    '  return (\n    <Pressable\n      accessibilityRole="button"',
+    `  if (android) {
+    return (
+      <Button
+        label={props.label}
+        tone={props.primary ? "primary" : "secondary"}
+        disabled={props.disabled}
+        onPress={props.onPress}
+      />
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"`,
+    "Wrapped native glass buttons",
+  );
+  out = replaceOnce(
+    out,
+    '          backgroundColor: START.bg,\n        }}\n      >\n        <StatusBar barStyle="dark-content" />',
+    `          backgroundColor: android ? "transparent" : START.bg,
+        }}
+      >
+        <StatusBar barStyle={android && appearance === "dark" ? "light-content" : "dark-content"} />`,
+    "Wrapped loading surface",
+  );
+  out = replaceOnce(
+    out,
+    '  const { colorScheme } = useControlTheme();\n  const appearance: "light" | "dark" = colorScheme === "light" ? "light" : "dark";',
+    `  const { colorScheme, colors } = useControlTheme();
+  const appearance: "light" | "dark" = colorScheme === "light" ? "light" : "dark";
+  const darkLanding = android && appearance === "dark";
+  const palette = android
+    ? {
+        accent: colors["--color-primary-text"],
+        bg: colors["--color-screen"],
+        dim: colors["--color-foreground-muted"],
+        ink: colors["--color-foreground"],
+        water: colors["--color-subtle"],
+      }
+    : START;`,
+    "Wrapped Android landing palette",
+  );
+  out = replaceOnce(
+    out,
+    '    const dark = playing !== null && statusBarDark;\n    navigation.setOptions({ statusBarStyle: dark ? "light" : "dark" });\n  }, [navigation, playing, statusBarDark]);',
+    `    const dark = playing === null ? darkLanding : statusBarDark;
+    navigation.setOptions({ statusBarStyle: dark ? "light" : "dark" });
+  }, [darkLanding, navigation, playing, statusBarDark]);`,
+    "Wrapped stack status bar contrast",
+  );
+  return replaceRegexOnce(
+    out,
+    /^  if \(live\.accessPrompts\.length > 0\) \{[\s\S]*$/m,
+    (landing) => landing
+      .replaceAll("START.", "palette.")
+      .replace('className="flex-1 bg-sheet"', 'className="flex-1 bg-sheet android:bg-transparent"')
+      .replace('        <UsageAccessCard', `        {android ? <StatusBar barStyle={darkLanding ? "light-content" : "dark-content"} /> : null}
+        <UsageAccessCard`)
+      .replace('<StatusBar barStyle="dark-content" />', '<StatusBar barStyle={darkLanding ? "light-content" : "dark-content"} />')
+      .replace('<T3Reflection width={width} />', '<T3Reflection width={width} palette={palette} />'),
+    "Wrapped Android landing and access surfaces",
+  );
 });
 
 console.log("\n[hooks] Integration summary:");
