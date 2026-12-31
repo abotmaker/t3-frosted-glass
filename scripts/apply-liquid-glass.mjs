@@ -229,7 +229,30 @@ import "../global.css";`,
     "App.tsx close LiquidGlassBackdrop",
   );
 
-  return out;
+  out = replaceOnce(
+    out,
+    `    const backgroundColor = processColor(navigationTheme.colors.background);`,
+    `    const backgroundColor = processColor(themeVariables["--color-status-bar"]);`,
+    "App.tsx Glass window background",
+  );
+  return replaceOnce(
+    out,
+    `  }, [navigationTheme.colors.background, themeAppearance]);`,
+    `  }, [themeAppearance, themeVariables]);`,
+    "App.tsx Glass window background dependency",
+  );
+});
+
+patchFile("plugins/withAndroidEdgeToEdgeBars.cjs", "android-glass-cold-start-background", (src) => {
+  return replaceOnce(
+    src,
+    `  light: themeVariables.light["--color-screen"],
+  night: themeVariables.dark["--color-screen"],`,
+    `  light: process.env.T3CODE_LIQUID_GLASS === "1" ? "#F2F4F7" : themeVariables.light["--color-screen"],
+  night: process.env.T3CODE_LIQUID_GLASS === "1" ? "#000000" : themeVariables.dark["--color-screen"],`,
+    "Android edge-to-edge window colors",
+  ).replace("const COLORS = {", `${MARKER}
+const COLORS = {`);
 });
 
 // ---------------------------------------------------------------------------
@@ -1952,41 +1975,12 @@ import { Platform, StyleSheet } from "react-native";
 import { useGlassFloatingHeaderInset } from "../../liquid-glass/GlassFloatingHeaderInset";`,
     "ScreenScrollView imports",
   );
-  return replaceOnce(
+  out = replaceOnce(
     out,
-    `export function ScreenScrollView(props: ComponentProps<typeof ScrollView>) {
-  const bottomInset = use(ScreenScrollViewBottomInset);
-  const surface = use(ScreenScrollViewSurface);
-  return (
-    <ScrollView
-      {...props}
-      // iOS renders the refresh control as the first child; an empty slot keeps the content
-      // from remounting (and interrupting native animations) when a screen toggles refresh.
-      refreshControl={
-        Platform.OS === "ios" ? (props.refreshControl ?? <></>) : props.refreshControl
-      }
-      className={Platform.OS === "ios" && surface ? cn(surface, props.className) : props.className}
-      contentInset={
-        Platform.OS === "ios" && bottomInset > 0
-          ? { ...props.contentInset, bottom: (props.contentInset?.bottom ?? 0) + bottomInset }
-          : props.contentInset
-      }
-      contentContainerStyle={[
-        props.contentContainerStyle,
-        Platform.OS === "android" && {
-          width: "100%",
-          maxWidth: 720,
-          alignSelf: "center",
-        },
-      ]}
-    />
-  );
-}`,
-    `export function ScreenScrollView(props: ComponentProps<typeof ScrollView>) {
-  const bottomInset = use(ScreenScrollViewBottomInset);
-  const surface = use(ScreenScrollViewSurface);
+    `  const surface = use(ScreenScrollViewSurface);`,
+    `  const surface = use(ScreenScrollViewSurface);
   const floatingHeaderInset = useGlassFloatingHeaderInset();
-  const androidTopInset = Platform.OS === "android" && floatingHeaderInset > 0 ? floatingHeaderInset : 0;
+  const androidTopInset = Platform.OS === "android" ? floatingHeaderInset : 0;
   const flatContentStyle = StyleSheet.flatten(props.contentContainerStyle);
   const basePaddingTop =
     typeof flatContentStyle?.paddingTop === "number" ? flatContentStyle.paddingTop : 12;
@@ -1995,32 +1989,86 @@ import { useGlassFloatingHeaderInset } from "../../liquid-glass/GlassFloatingHea
       ? cloneElement(props.refreshControl, {
           progressViewOffset: props.refreshControl.props.progressViewOffset ?? androidTopInset,
         })
-      : props.refreshControl;
-  return (
-    <ScrollView
-      {...props}
-      refreshControl={Platform.OS === "ios" ? (refreshControl ?? <></>) : refreshControl}
-      className={Platform.OS === "ios" && surface ? cn(surface, props.className) : props.className}
-      contentInset={
-        Platform.OS === "ios" && bottomInset > 0
-          ? { ...props.contentInset, bottom: (props.contentInset?.bottom ?? 0) + bottomInset }
-          : props.contentInset
-      }
-      contentContainerStyle={[
-        props.contentContainerStyle,
-        Platform.OS === "android" && {
-          width: "100%",
-          maxWidth: 720,
-          alignSelf: "center",
-          ...(androidTopInset > 0 ? { paddingTop: androidTopInset + basePaddingTop } : undefined),
-        },
-      ]}
-    />
-  );
-}`,
+      : props.refreshControl;`,
     "ScreenScrollView floating top inset",
   );
+  out = replaceOnce(
+    out,
+    `Platform.OS === "ios" ? (props.refreshControl ?? <></>) : props.refreshControl`,
+    `Platform.OS === "ios" ? (refreshControl ?? <></>) : refreshControl`,
+    "ScreenScrollView refresh offset",
+  );
+  return replaceOnce(
+    out,
+    `          alignSelf: "center",`,
+    `          alignSelf: "center",
+          ...(androidTopInset > 0 ? { paddingTop: androidTopInset + basePaddingTop } : undefined),`,
+    "ScreenScrollView content padding",
+  );
 });
+
+patchFile(
+  "src/features/connection/LinkedEnvironmentsList.tsx",
+  "linked-environments-floating-header-inset",
+  (src) => {
+    let out = replaceOnce(
+      src,
+      'import { NativeScrollView } from "../../native/NativeScrollViewMarker";',
+      `${floatingHeaderMarker}
+import { useGlassFloatingHeaderInset } from "../../liquid-glass/GlassFloatingHeaderInset";
+import { NativeScrollView } from "../../native/NativeScrollViewMarker";`,
+      "LinkedEnvironmentsList Glass inset import",
+    );
+    out = replaceOnce(
+      out,
+      "  const screenInset = useScreenScrollBottomInset();",
+      `  const screenInset = useScreenScrollBottomInset();
+  const floatingHeaderInset = useGlassFloatingHeaderInset();`,
+      "LinkedEnvironmentsList Glass inset",
+    );
+    return replaceOnce(
+      out,
+      "        paddingTop: 16,",
+      "        paddingTop: 16 + floatingHeaderInset,",
+      "LinkedEnvironmentsList header clearance",
+    );
+  },
+  floatingHeaderMarker,
+);
+
+patchFile(
+  "src/features/settings/appearance/sections/ThemeAppearanceSection.tsx",
+  "appearance-preview-glass-canvas",
+  (src) => {
+    let out = replaceOnce(
+      src,
+      'import { Pressable, View } from "react-native";',
+      `${MARKER}
+import { Platform, Pressable, View } from "react-native";`,
+      "Appearance mode preview Platform import",
+    );
+    out = replaceOnce(
+      out,
+      "  const { themeVariablesByAppearance } = useAppearancePreferences();",
+      `  const { themeVariablesByAppearance } = useAppearancePreferences();
+  const previewVariables = (appearance: "light" | "dark") => {
+    const variables = themeVariablesByAppearance[appearance];
+    return Platform.OS === "android"
+      ? { ...variables, "--color-screen": variables["--color-status-bar"] }
+      : variables;
+  };`,
+      "Appearance mode preview canvas",
+    );
+    for (const [anchor, appearance] of [
+      ["themeVariablesByAppearance.light", '"light"'],
+      ["themeVariablesByAppearance.dark", '"dark"'],
+      ["themeVariablesByAppearance[props.mode]", "props.mode"],
+    ]) {
+      out = replaceOnce(out, `variables={${anchor}}`, `variables={previewVariables(${appearance})}`, "Appearance preview variables");
+    }
+    return out;
+  },
+);
 
 patchFile("src/features/home/HomeScreen.tsx", "home-screen-floating-header-inset", (src) => {
   let out = replaceOnce(
@@ -2691,13 +2739,17 @@ import { supportsAgentAwarenessPush } from "./capabilities";`,
     );
     out = replaceOnce(
       out,
-      `export function releaseAgentAwarenessRelayTokenProvider(): void {
-  relayTokenProvider = null;
-  relayTokenProviderIdentity = null;`,
-      `export function releaseAgentAwarenessRelayTokenProvider(): void {
+      `  stopEnvironmentListener?.();
+  stopEnvironmentListener = null;
   relayTokenProvider = null;
   relayTokenProviderIdentity = null;
-  emitLocalLiveAuthChanged(null, null);`,
+  deviceRegistrationGeneration++;`,
+      `  stopEnvironmentListener?.();
+  stopEnvironmentListener = null;
+  relayTokenProvider = null;
+  relayTokenProviderIdentity = null;
+  emitLocalLiveAuthChanged(null, null);
+  deviceRegistrationGeneration++;`,
       "remoteRegistration emit auth released",
     );
     return replaceOnce(

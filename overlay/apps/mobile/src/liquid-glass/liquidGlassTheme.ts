@@ -42,6 +42,7 @@ export function applyLiquidGlassThemeVariables(
     "--color-sheet-solid": transparentCanvas,
     "--color-card": dark ? "rgba(24, 24, 24, 0.42)" : "rgba(255, 255, 255, 0.56)",
     "--color-grouped-card": dark ? "rgba(24, 24, 24, 0.40)" : "rgba(255, 255, 255, 0.54)",
+    "--color-icon-tile": dark ? "rgba(255, 255, 255, 0.16)" : "rgba(15, 23, 42, 0.11)",
     "--color-card-alt": dark ? "rgba(24, 24, 24, 0.78)" : "rgba(250, 252, 255, 0.90)",
     "--color-card-translucent": dark ? "rgba(24, 24, 24, 0.44)" : "rgba(255, 255, 255, 0.60)",
     "--color-border": dark ? "rgba(255, 255, 255, 0.18)" : "rgba(15, 23, 42, 0.12)",
