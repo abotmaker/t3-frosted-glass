@@ -1176,8 +1176,16 @@ patchFile("src/features/threads/ThreadFeed.tsx", "incremental-wide-markdown", (s
     "feed row layout detector type");
   out = replaceOnce(out, "{renderFeedEntry(info, {", "{renderFeedEntry(info, {\n            isWideMarkdown,",
     "feed row layout detector");
-  return replaceOnce(out, "    const hasWideBlock = hasWideMarkdownBlock(renderedText, WIDE_MARKDOWN_BLOCK_OPTIONS);",
-    "    const hasWideBlock = props.isWideMarkdown(renderedText, message.streaming === true);", "streaming layout check");
+  return replaceOnce(out,
+    `    const hasWideBlock = hasWideMarkdownBlock(
+      withLiteralBareMarkers(renderedText),
+      WIDE_MARKDOWN_BLOCK_OPTIONS,
+    );`,
+    `    const hasWideBlock = props.isWideMarkdown(
+      withLiteralBareMarkers(renderedText),
+      message.streaming === true,
+    );`,
+    "streaming layout check");
 }, 'import { createWideMarkdownDetector }');
 
 patchFile("src/features/threads/ThreadFeed.tsx", "thread-feed-glass-user-bubble", (src) => {
