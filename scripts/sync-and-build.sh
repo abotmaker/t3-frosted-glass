@@ -14,6 +14,7 @@
 #   ./scripts/sync-and-build.sh --mobile-only       # Treat upstream commits outside mobile paths as up to date
 #   ./scripts/sync-and-build.sh --reviewed-ui=<sha> # Continue after reviewing this upstream commit
 #   ./scripts/sync-and-build.sh --debug             # Build debug APK instead of release
+# Commit changes in overlay/ and scripts/ before running --publish.
 
 set -euo pipefail
 
@@ -134,6 +135,23 @@ if [[ "$CHECK_ONLY" -eq 1 ]]; then
   exit 2
 fi
 
+OVERLAY_SCRIPT="$ROOT_DIR/scripts/apply-liquid-glass.mjs"
+if [[ "$DO_PUBLISH" -eq 1 && "$BUILD_TYPE" == "release" ]]; then
+  if [[ -n "$(git -C "$ROOT_DIR" status --porcelain --untracked-files=all -- overlay scripts)" ]]; then
+    echo "ERROR: Commit changes in overlay/ and scripts/ before publishing." >&2
+    exit 1
+  fi
+  OVERLAY_COMMIT="$(git -C "$ROOT_DIR" rev-parse --verify HEAD)"
+  echo "==> Building with overlay commit: $OVERLAY_COMMIT"
+  # Apply the same committed inputs even if the working tree changes during the build.
+  OVERLAY_SNAPSHOT="$(mktemp -d "${TMPDIR:-/tmp}/t3-glass-overlay.XXXXXXXX")"
+  trap 'rm -rf -- "$OVERLAY_SNAPSHOT"' EXIT
+  git -C "$ROOT_DIR" archive "$OVERLAY_COMMIT" overlay scripts/apply-liquid-glass.mjs \
+    | tar -xf - -C "$OVERLAY_SNAPSHOT"
+  ln -s "$T3_DIR" "$OVERLAY_SNAPSHOT/t3code"
+  OVERLAY_SCRIPT="$OVERLAY_SNAPSHOT/scripts/apply-liquid-glass.mjs"
+fi
+
 # Locate JDK 21 (required by React Native / Gradle / Expo Modules)
 if [[ -z "${JAVA_HOME:-}" || ! -x "${JAVA_HOME}/bin/java" ]]; then
   for candidate in \
@@ -184,7 +202,7 @@ fi
 # 2. Apply Liquid Glass overlay & surgical hooks
 # ---------------------------------------------------------------------------
 echo "==> Applying Frosted / Liquid Glass overlay & hooks..."
-node "$ROOT_DIR/scripts/apply-liquid-glass.mjs"
+node "$OVERLAY_SCRIPT"
 
 # ---------------------------------------------------------------------------
 # 3. Install dependencies
@@ -278,7 +296,6 @@ cp "$APK_SRC" "$APK_DST"
 APK_SHA256="$(shasum -a 256 "$APK_DST" | awk '{print $1}')"
 if [[ "$BUILD_TYPE" == "release" ]]; then
   cp "$APK_SRC" "$DIST_DIR/T3Code-Glass-latest.apk"
-  echo "$UPSTREAM_FULL_SHA" > "$STATE_FILE"
 fi
 echo "==> APK ready: $APK_DST"
 echo "==> SHA256:    $APK_SHA256"
@@ -293,16 +310,25 @@ if [[ "$DO_PUBLISH" -eq 1 && "$BUILD_TYPE" == "release" ]]; then
 T3 Frosted Glass Android release built from upstream \`pingdotgg/t3code\` commit \`${UPSTREAM_SHA}\`.
 
 - UpstreamCommit: ${UPSTREAM_FULL_SHA}
+- OverlayCommit: ${OVERLAY_COMMIT}
 - VersionCode: ${VERSION_CODE}
 - SHA256: ${APK_SHA256}
 EOF
 )"
+  # An existing tag at a different commit makes this non-forced push fail.
+  git -C "$ROOT_DIR" push "https://github.com/${RELEASE_REPO}.git" \
+    "${OVERLAY_COMMIT}:refs/tags/${RELEASE_TAG}"
   gh release create "$RELEASE_TAG" "$APK_DST" \
     --repo "$RELEASE_REPO" \
+    --verify-tag \
     --title "T3 Frosted Glass ${APP_VERSION} (${UPSTREAM_SHA})" \
     --notes "$RELEASE_NOTES" \
     --latest
   echo "==> Published release ${RELEASE_TAG} to https://github.com/${RELEASE_REPO}/releases/tag/${RELEASE_TAG}"
+fi
+
+if [[ "$BUILD_TYPE" == "release" ]]; then
+  echo "$UPSTREAM_FULL_SHA" > "$STATE_FILE"
 fi
 
 # ---------------------------------------------------------------------------

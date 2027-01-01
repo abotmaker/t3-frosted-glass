@@ -26,6 +26,8 @@ Whenever upstream T3 Code ships updates, run:
 
 The script fetches upstream `main`, compares it against `.upstream-commit`, runs `scripts/review-upstream-ui.mjs` to flag any added/changed Android UI files, reapplies and verifies the overlay, runs typecheck + mobile unit tests + Kotlin unit tests, bumps a monotonic `android.versionCode`, builds a signed `arm64-v8a` release APK, publishes a GitHub Release (with SHA-256) so phones pick it up automatically in-app, and updates any connected ADB device.
 
+Commit reviewed changes in `overlay/` and `scripts/` before running `--publish`. The build applies the overlay from that commit, and the script pushes the release tag at the same commit before publishing. The release notes record both the upstream and overlay commits.
+
 Useful flags:
 
 - `./scripts/sync-and-build.sh --check --mobile-only` — check for mobile-relevant upstream changes without building (`0` = up to date, `2` = safe to build, `3` = Android UI review required)
